@@ -5,6 +5,14 @@ import java.util.Locale
 import java.util.TimeZone
 import kotlin.math.roundToInt
 
+enum class Phase { ACTIVE, COMPLETED, ARCHIVED }
+fun localDate(now: Long = System.currentTimeMillis()) =
+    SimpleDateFormat("yyyy-MM-dd", Locale.US).format(java.util.Date(now))
+fun localTime(now: Long = System.currentTimeMillis()) =
+    SimpleDateFormat("HH:mm", Locale.US).format(java.util.Date(now))
+fun validTime(time: String) = time.matches(Regex("([01][0-9]|2[0-3]):[0-5][0-9]"))
+fun recordId(): Long = java.util.UUID.randomUUID().mostSignificantBits.ushr(1).coerceAtLeast(1000)
+
 enum class Mode { PRE_VISIT, POST_VISIT }
 enum class Category { MEDICATION, FOOD_RESTRICTION, EXERCISE }
 enum class Polarity { PERFORM, AVOID }
@@ -13,13 +21,16 @@ enum class Status { TAKEN, SKIPPED, LOGGED_EXCEPTION, DONE, UNLOGGED }
 enum class DayStatus { COMPLETE, PARTIAL_OR_SKIPPED_WITH_REASON, UNLOGGED }
 
 data class Episode(val id: Long, val patientName: String, val mode: Mode,
-    val targetVisitDate: String, val visitQuestions: String, val createdAt: String)
+    val targetVisitDate: String, val visitQuestions: String, val createdAt: String,
+    val phase: Phase = Phase.ACTIVE, val closedAt: String? = null,
+    val reminderTime: String? = null, val prompts: String = "")
 data class SymptomProfile(val id: Long, val episodeId: Long, val symptomName: String,
     val onsetDate: String, val typicalFrequency: String, val knownTriggers: String,
     val remediesTried: String = "")
 data class CareDirective(val id: Long, val episodeId: Long, val category: Category,
     val label: String, val scheduleTime: String, val polarity: Polarity,
-    val foodCatalogKey: String? = null, val provenance: String = "PATIENT_REPORTED")
+    val foodCatalogKey: String? = null, val provenance: String = "PATIENT_REPORTED",
+    val startsOn: String = "")
 data class DailyLog(val id: Long, val episodeId: Long, val logDate: String,
     val symptomSeverity: Int, val symptomDelta: Delta, val anomalyNote: String? = null)
 data class DirectiveLog(val id: Long, val dailyLogId: Long, val directiveId: Long,
@@ -41,8 +52,8 @@ fun Episode.dates(): List<String> {
     }
     fun millis(day: String) = requireNotNull(iso.parse(day)).also { require(iso.format(it) == day) }.time
     val start = millis(createdAt)
-    val last = (millis(targetVisitDate) - start) / 86400000L
-    require(last >= 0)
+    val last = (millis(closedAt ?: targetVisitDate) - start) / 86400000L
+    require(last in 0..36524)
     return (0L..last).map { iso.format(java.util.Date(start + it * 86400000L)) }
 }
 
@@ -57,19 +68,21 @@ fun Diary.progress(throughDate: String, throughTime: String = "23:59"): Progress
     // One point per check-in, documented dose and completed symptom attribute.
     val fields = symptoms.flatMap { listOf(it.symptomName, it.onsetDate, it.typicalFrequency, it.knownTriggers, it.remediesTried) }
     var points = fields.count { it.isNotBlank() }
-    val possible = fields.size + dates.size * (1 + meds.size)
+    val possible = fields.size + dates.size + meds.sumOf { med -> dates.count { it >= med.startsOn } }
     val grid = dates.associateWith { date ->
         if (date > throughDate) return@associateWith DayStatus.UNLOGGED
         val day = logs[date]
         if (day != null) points++
         var complete = true
         for (med in meds) {
-            if (date == throughDate && med.scheduleTime > throughTime) {
+            if (date < med.startsOn) continue
+            val entry = day?.let { actions[it.id to med.id] }
+            if (date == throughDate && med.scheduleTime > throughTime &&
+                (entry == null || entry.status == Status.UNLOGGED)) {
                 complete = false
                 continue
             }
             due++
-            val entry = day?.let { actions[it.id to med.id] }
             if (entry?.status == Status.TAKEN) {
                 taken++
                 points++
@@ -85,6 +98,39 @@ fun Diary.progress(throughDate: String, throughTime: String = "23:59"): Progress
         }
     }
     return Progress(taken, due, (100.0 * points / possible).roundToInt().coerceIn(0, 100), grid)
+}
+
+fun Diary.currentProgress() = if (episode.id == Marco.id) progress(days.last().logDate)
+    else progress(localDate(), localTime())
+
+data class Answer(val status: Status, val reason: String? = null, val dish: String? = null)
+
+fun Diary.checkIn(date: String, severity: Int, answers: Map<Long, Answer>, note: String?,
+                  today: String = localDate()): Pair<DailyLog, List<DirectiveLog>> {
+    require(episode.phase == Phase.ACTIVE && date in episode.dates())
+    require(episode.id == Marco.id || date <= today)
+    require(severity in 1..5)
+    val id = days.find { it.logDate == date }?.id ?: recordId()
+    val previous = days.lastOrNull { it.logDate < date }?.symptomSeverity ?: severity
+    val delta = when {
+        severity < previous -> Delta.BETTER
+        severity > previous -> Delta.WORSE
+        else -> Delta.UNCHANGED
+    }
+    val day = DailyLog(id, episode.id, date, severity, delta, note?.trim()?.ifEmpty { null })
+    val actions = answers.map { (key, answer) ->
+        val item = directives.single { it.id == key && it.startsOn <= date }
+        require(episode.mode == Mode.POST_VISIT)
+        require(when (item.category) {
+            Category.MEDICATION -> answer.status in listOf(Status.TAKEN, Status.SKIPPED, Status.UNLOGGED)
+            Category.EXERCISE -> answer.status == Status.DONE
+            Category.FOOD_RESTRICTION -> answer.status == Status.LOGGED_EXCEPTION && !answer.dish.isNullOrBlank()
+        })
+        DirectiveLog(recordId(), id, key, answer.status,
+            answer.reason?.takeIf { answer.status == Status.SKIPPED },
+            answer.dish?.takeIf { answer.status == Status.LOGGED_EXCEPTION })
+    }
+    return day to actions
 }
 
 object Marco {

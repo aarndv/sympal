@@ -9,21 +9,26 @@ import java.io.File
 
 data class TestState(
     val diary: Diary? = null, val progress: Progress? = null,
+    val currentDate: String = localDate(), val episodes: List<Episode> = emptyList(), val draft: Draft? = null,
     val catalog: Map<String, List<String>> = emptyMap(),
     val message: String = "", val busy: Boolean = false, val pdf: File? = null
 )
 
-class SymPalViewModel(app: Application) : AndroidViewModel(app) {
-    private val db = DiaryStore(app)
-    private val groq = GroqClient()
+class SymPalViewModel(private val app: Application) : AndroidViewModel(app) {
+    private val storage = lazy { DiaryStore(app) }
+    private val db by storage
+    private val selection = app.getSharedPreferences("selection", 0)
     private val current = MutableStateFlow(TestState())
     val state = current.asStateFlow()
+    private fun client() = GroqClient(Secrets.read(app, "groq") ?: BuildConfig.GROQ_API_KEY)
 
     init {
         runTask {
-            val catalog = foodCatalog(app)
+            File(app.cacheDir, "briefs").listFiles()?.filter {
+                it.lastModified() < System.currentTimeMillis() - 3600000
+            }?.forEach { it.delete() }
             if (db.read(Marco.id) == null) db.resetDemoState()
-            snapshot(TestState(catalog = catalog), "Ready")
+            snapshot(it.copy(catalog = foodCatalog(app)), "Ready", selection.getLong("id", Marco.id))
         }
     }
 
@@ -37,71 +42,96 @@ class SymPalViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                before.copy(message = "Action failed (${e.javaClass.simpleName}). Try again.", pdf = null)
+                val message = if (e is IllegalArgumentException)
+                    "Check the dates, times and care entries for duplicates or missing values."
+                else "Action failed (${e.javaClass.simpleName}). Try again."
+                before.copy(message = message, pdf = null)
             }
         }
     }
 
-    private fun snapshot(state: TestState, message: String): TestState {
-        val diary = requireNotNull(db.read(Marco.id))
-        return state.copy(diary = diary, progress = diary.progress(diary.days.last().logDate),
-            message = message, pdf = null)
+    private fun snapshot(state: TestState, message: String, id: Long = state.diary!!.episode.id): TestState {
+        val diary = db.read(id) ?: requireNotNull(db.read(Marco.id))
+        selection.edit().putLong("id", diary.episode.id).apply()
+        val alerts = runCatching { Reminders.refresh(app, db) }
+        return state.copy(diary = diary, progress = diary.currentProgress(), episodes = db.episodes(),
+            message = if (alerts.isSuccess) message else "$message · Check alarm settings",
+            draft = null, pdf = null)
+    }
+
+    fun refreshClock() {
+        val before = current.value
+        if (before.busy || before.diary == null) return
+        val progress = before.diary.currentProgress()
+        current.value = before.copy(progress = progress, currentDate = localDate())
+    }
+
+    fun open(id: Long) = runTask { snapshot(it, "Episode opened", id) }
+
+    fun create(name: String, mode: Mode, start: String, end: String, questions: String,
+               symptom: String, onset: String, frequency: String, triggers: String, remedies: String,
+               baseline: Int) = runTask {
+        val id = recordId()
+        val episode = Episode(id, name.trim(), mode, end, questions, start)
+        require(start <= localDate() && onset <= start && symptom.isNotBlank() && frequency.isNotBlank())
+        episode.copy(createdAt = onset, targetVisitDate = start).dates()
+        val profile = SymptomProfile(recordId(), id, symptom, onset, frequency, triggers, remedies)
+        db.startDiary(episode, profile, baseline)
+        snapshot(it, "Baseline saved", id)
+    }
+
+    fun phase(phase: Phase) = runTask {
+        db.changePhase(it.diary!!.episode.id, phase)
+        snapshot(it, "Episode ${phase.name.lowercase()}")
+    }
+
+    fun reminders(time: String?) = runTask {
+        db.reminders(it.diary!!.episode.id, time)
+        snapshot(it, "Reminder settings saved")
     }
 
     fun resetDemoState() = runTask {
         db.resetDemoState()
-        snapshot(it, "Marco · Day 9")
+        snapshot(it, "Marco · Day 9", Marco.id)
     }
 
     fun mockDayTen() = runTask {
         val (day, actions) = Marco.checkIn(10)
         db.saveDay(day, actions)
-        snapshot(it, "Mock Day 10 saved")
+        snapshot(it, "Mock Day 10 saved", Marco.id)
     }
 
-    fun checkIn(severity: Int, doses: Map<Long, Pair<Status, String?>>, walked: Boolean,
-                dish: String?, note: String?) = runTask { state ->
-        val diary = requireNotNull(state.diary)
-        val date = diary.episode.targetVisitDate
-        val previous = diary.days.last { it.logDate < date }.symptomSeverity
-        val delta = when {
-            severity < previous -> Delta.BETTER
-            severity > previous -> Delta.WORSE
-            else -> Delta.UNCHANGED
-        }
-        val day = DailyLog(10, Marco.id, date, severity, delta, note)
-        val actions = diary.directives.mapNotNull { directive ->
-            val id = 100 + directive.id
-            when (directive.category) {
-                Category.MEDICATION -> {
-                    val (status, reason) = doses.getValue(directive.id)
-                    require(status == Status.TAKEN || status == Status.SKIPPED)
-                    DirectiveLog(id, day.id, directive.id, status, reason)
-                }
-                Category.EXERCISE -> if (walked) DirectiveLog(id, day.id, directive.id, Status.DONE) else null
-                Category.FOOD_RESTRICTION -> dish?.let {
-                    require(it in state.catalog[directive.foodCatalogKey].orEmpty())
-                    DirectiveLog(id, day.id, directive.id, Status.LOGGED_EXCEPTION, exceptionDishTag = it)
-                }
-            }
-        }
+    fun checkIn(date: String, severity: Int, answers: Map<Long, Answer>, note: String) = runTask {
+        val (day, actions) = it.diary!!.checkIn(date, severity, answers, note)
         db.saveDay(day, actions)
-        snapshot(state, "Check-in saved")
+        snapshot(it, "Check-in saved · $date")
     }
 
     fun parse(notes: String) = runTask {
-        it.copy(message = groq.parse(notes, it.catalog, Marco.id).json(), pdf = null)
+        val draft = client().parse(notes, it.catalog, it.diary!!.episode.id)
+        it.copy(message = draft.json(), draft = draft, pdf = null)
     }
 
-    fun export() = runTask {
+    fun confirm(items: List<CareDirective>, start: String, fromDraft: Boolean) = runTask {
+        val prompts = if (fromDraft) it.draft?.questions.orEmpty() else emptyList()
+        db.confirm(it.diary!!.episode.id, Draft(items, prompts, "Reviewed"), start)
+        snapshot(it, "Care plan saved")
+    }
+
+    fun key(value: String) = runTask {
+        require(value.isBlank() || value.matches(Regex("gsk_[A-Za-z0-9_-]+")))
+        Secrets.save(app, "groq", value)
+        it.copy(message = "Groq settings saved")
+    }
+
+    fun export(online: Boolean) = runTask {
         val diary = requireNotNull(it.diary)
-        val progress = requireNotNull(it.progress)
-        val narrative = groq.summarize(diary, progress)
-        val file = BriefPdfGenerator.generate(getApplication(), diary, progress, narrative)
+        val progress = diary.currentProgress()
+        val narrative = (if (online) client() else GroqClient("")).summarize(diary, progress)
+        val file = BriefPdfGenerator.generate(app, diary, progress, narrative)
         it.copy(message = narrative.source + " · " + narrative.text, pdf = file)
     }
 
     fun shared() { current.update { it.copy(pdf = null) } }
-
-    override fun onCleared() = db.close()
+    override fun onCleared() { if (storage.isInitialized()) db.close() }
 }

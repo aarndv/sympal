@@ -1,11 +1,22 @@
 package com.example.sympal
 
+import org.json.JSONObject
 import android.content.Context
 import android.database.Cursor
-import android.database.sqlite.SQLiteDatabase
-import android.database.sqlite.SQLiteOpenHelper
-import androidx.core.database.sqlite.transaction
-import org.json.JSONObject
+import net.zetetic.database.sqlcipher.SQLiteDatabase
+import net.zetetic.database.sqlcipher.SQLiteOpenHelper
+
+private fun <T> SQLiteDatabase.transaction(block: SQLiteDatabase.() -> T): T {
+    beginTransaction()
+    try {
+        val result = block()
+        setTransactionSuccessful()
+        return result
+    } finally {
+        endTransaction()
+    }
+}
+
 
 fun foodCatalog(context: Context): Map<String, List<String>> {
     val data = JSONObject(context.resources.openRawResource(R.raw.food_restrictions)
@@ -16,7 +27,9 @@ fun foodCatalog(context: Context): Map<String, List<String>> {
     }
 }
 
-class DiaryStore(context: Context, name: String? = "sympal.db") : SQLiteOpenHelper(context, name, null, 1) {
+class DiaryStore(private val context: Context, private val name: String? = "diary.db") :
+    SQLiteOpenHelper(context, name, Secrets.database(context, name), null, 1, 0,
+        { _, exception -> throw exception }, null, false) {
     override fun onConfigure(db: SQLiteDatabase) = db.setForeignKeyConstraintsEnabled(true)
 
     override fun onCreate(db: SQLiteDatabase) {
@@ -34,6 +47,34 @@ class DiaryStore(context: Context, name: String? = "sympal.db") : SQLiteOpenHelp
             dailyLogId INTEGER NOT NULL REFERENCES DailyLog(id) ON DELETE CASCADE,
             directiveId INTEGER NOT NULL REFERENCES CareDirective(id) ON DELETE CASCADE,
             status TEXT, skipReasonChip TEXT, exceptionDishTag TEXT, UNIQUE(dailyLogId, directiveId))""")
+        // The helper commits onCreate before onOpen. Preserve the original until then.
+        val legacy = context.getDatabasePath("sympal.db")
+        if (name == "diary.db" && legacy.exists()) {
+            android.database.sqlite.SQLiteDatabase.openDatabase(legacy.path, null,
+                android.database.sqlite.SQLiteDatabase.OPEN_READONLY).use { old ->
+                for (table in listOf("Episode", "SymptomProfile", "CareDirective", "DailyLog", "DirectiveLog")) {
+                    old.rawQuery("SELECT * FROM $table", null).use { c ->
+                        val params = List(c.columnCount) { "?" }.joinToString()
+                        while (c.moveToNext()) {
+                            db.execSQL("INSERT INTO $table VALUES($params)", Array<Any?>(c.columnCount) {
+                                if (c.getType(it) == Cursor.FIELD_TYPE_INTEGER) c.getLong(it) else c.getString(it)
+                            })
+                        }
+                    }
+                }
+            }
+        }
+        db.execSQL("ALTER TABLE Episode ADD COLUMN phase TEXT NOT NULL DEFAULT 'ACTIVE'")
+        db.execSQL("ALTER TABLE Episode ADD COLUMN closedAt TEXT")
+        db.execSQL("ALTER TABLE Episode ADD COLUMN reminderTime TEXT")
+        db.execSQL("ALTER TABLE Episode ADD COLUMN prompts TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE CareDirective ADD COLUMN startsOn TEXT NOT NULL DEFAULT ''")
+    }
+
+    override fun onOpen(db: SQLiteDatabase) {
+        if (name == "diary.db" && context.getDatabasePath("sympal.db").exists()) {
+            context.deleteDatabase("sympal.db")
+        }
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) =
@@ -49,29 +90,105 @@ class DiaryStore(context: Context, name: String? = "sympal.db") : SQLiteOpenHelp
         }
     }
 
+    fun startDiary(episode: Episode, profile: SymptomProfile, severity: Int) = writableDatabase.transaction {
+        require(episode.id != Marco.id && episode.createdAt <= localDate())
+        insertEpisode(episode, listOf(profile), emptyList())
+        insertDay(DailyLog(recordId(), episode.id, episode.createdAt, severity, Delta.UNCHANGED), emptyList())
+    }
+
     fun createEpisode(episode: Episode, profiles: List<SymptomProfile>, care: List<CareDirective>) =
         writableDatabase.transaction { insertEpisode(episode, profiles, care) }
 
     private fun SQLiteDatabase.insertEpisode(e: Episode, profiles: List<SymptomProfile>, care: List<CareDirective>) {
         require(e.mode == Mode.POST_VISIT || care.isEmpty())
-        require(e.createdAt <= e.targetVisitDate)
-        execSQL("INSERT INTO Episode VALUES(?,?,?,?,?,?)", arrayOf<Any?>(e.id, e.patientName,
-            e.mode.name, e.targetVisitDate, e.visitQuestions, e.createdAt))
+        require(e.patientName.isNotBlank() && e.dates().isNotEmpty())
+        require(e.reminderTime == null || (e.mode == Mode.POST_VISIT && validTime(e.reminderTime)))
+        execSQL("INSERT INTO Episode VALUES(?,?,?,?,?,?,?,?,?,?)", arrayOf<Any?>(e.id, e.patientName,
+            e.mode.name, e.targetVisitDate, e.visitQuestions, e.createdAt, e.phase.name, e.closedAt, e.reminderTime, e.prompts))
         profiles.forEach {
             require(it.episodeId == e.id)
             execSQL("INSERT INTO SymptomProfile VALUES(?,?,?,?,?,?,?)", arrayOf<Any?>(it.id, e.id,
                 it.symptomName, it.onsetDate, it.typicalFrequency, it.knownTriggers, it.remediesTried))
         }
+        insertCare(e.id, care)
+    }
+
+    private fun SQLiteDatabase.insertCare(episodeId: Long, care: List<CareDirective>) {
         care.forEach {
-            require(it.episodeId == e.id)
-            execSQL("INSERT INTO CareDirective VALUES(?,?,?,?,?,?,?,?)", arrayOf<Any?>(it.id, e.id,
-                it.category.name, it.label, it.scheduleTime, it.polarity.name, it.foodCatalogKey, it.provenance))
+            require(it.episodeId == episodeId && it.label.isNotBlank())
+            require(it.category != Category.MEDICATION || validTime(it.scheduleTime))
+            execSQL("INSERT INTO CareDirective VALUES(?,?,?,?,?,?,?,?,?)", arrayOf<Any?>(it.id, episodeId,
+                it.category.name, it.label, it.scheduleTime, it.polarity.name, it.foodCatalogKey, it.provenance, it.startsOn))
         }
     }
 
+    private fun Cursor.episode() = Episode(getLong(0), getString(1), Mode.valueOf(getString(2)),
+        getString(3), getString(4), getString(5), Phase.valueOf(getString(6)), getString(7),
+        getString(8), getString(9))
+
+    fun episodes(): List<Episode> = readableDatabase.rawQuery(
+        "SELECT * FROM Episode ORDER BY createdAt DESC, patientName", emptyArray<String>()).use { c ->
+        buildList { while (c.moveToNext()) add(c.episode()) }
+    }
+
+    private fun SQLiteDatabase.episodeById(id: Long) =
+        rawQuery("SELECT * FROM Episode WHERE id=?", arrayOf(id.toString())).use {
+            check(it.moveToFirst())
+            it.episode()
+        }
+
+    fun confirm(id: Long, draft: Draft, start: String) = writableDatabase.transaction {
+        val e = episodeById(id)
+        require(e.mode == Mode.POST_VISIT && e.phase == Phase.ACTIVE && start in e.dates())
+        require(draft.directives.isNotEmpty())
+        val catalog = foodCatalog(context)
+        val care = draft.directives.map {
+            if (it.category == Category.FOOD_RESTRICTION) require(it.foodCatalogKey in catalog)
+            require(it.label.isNotBlank() && it.label.length <= 160)
+            it.copy(id = recordId(), episodeId = id, startsOn = start)
+        }
+        val existing = read(id)!!.directives
+        val all = existing + care
+        require(all.distinctBy { Triple(it.category, it.label.trim().lowercase(), it.scheduleTime) }.size == all.size) {
+            "Review repeated care instructions."
+        }
+        insertCare(id, care)
+        if (draft.questions.isNotEmpty()) execSQL("UPDATE Episode SET prompts=? WHERE id=?",
+            arrayOf<Any>(draft.questions.joinToString("\n"), id))
+    }
+
+    fun changePhase(id: Long, phase: Phase) = writableDatabase.transaction {
+        val e = episodeById(id)
+        require(id != Marco.id)
+        val end = if (phase == Phase.ACTIVE) null else e.closedAt ?: minOf(localDate(), e.targetVisitDate)
+        execSQL("UPDATE Episode SET phase=?, closedAt=? WHERE id=?", arrayOf<Any?>(phase.name, end, id))
+    }
+
+    fun reminders(id: Long, time: String?) = writableDatabase.transaction {
+        val e = episodeById(id)
+        require(e.phase == Phase.ACTIVE && e.mode == Mode.POST_VISIT && id != Marco.id)
+        require(time == null || validTime(time))
+        execSQL("UPDATE Episode SET reminderTime=? WHERE id=?", arrayOf<Any?>(time, id))
+    }
+
     fun saveDay(day: DailyLog, actions: List<DirectiveLog>) = writableDatabase.transaction {
+        val e = episodeById(day.episodeId)
+        require(e.phase == Phase.ACTIVE && day.logDate in e.dates())
+        require(e.id == Marco.id || day.logDate <= localDate())
         delete("DailyLog", "episodeId=? AND logDate=?", arrayOf(day.episodeId.toString(), day.logDate))
         insertDay(day, actions)
+        // A backdated edit changes the comparison for the following entry too.
+        val logs = read(e.id)!!.days
+        logs.forEachIndexed { index, log ->
+            val previous = logs.getOrNull(index - 1)?.symptomSeverity ?: log.symptomSeverity
+            val delta = when {
+                log.symptomSeverity < previous -> Delta.BETTER
+                log.symptomSeverity > previous -> Delta.WORSE
+                else -> Delta.UNCHANGED
+            }
+            if (delta != log.symptomDelta) execSQL("UPDATE DailyLog SET symptomDelta=? WHERE id=?",
+                arrayOf<Any>(delta.name, log.id))
+        }
     }
 
     private fun SQLiteDatabase.insertDay(day: DailyLog, actions: List<DirectiveLog>) {
@@ -94,14 +211,14 @@ class DiaryStore(context: Context, name: String? = "sympal.db") : SQLiteOpenHelp
                 buildList { while (c.moveToNext()) add(c.decode()) }
             }
         val episode = rows("SELECT * FROM Episode WHERE id=?") {
-            Episode(id, getString(1), Mode.valueOf(getString(2)), getString(3), getString(4), getString(5))
+            episode()
         }.singleOrNull() ?: return@transaction null
         val profiles = rows("SELECT * FROM SymptomProfile WHERE episodeId=?") {
             SymptomProfile(getLong(0), id, getString(2), getString(3), getString(4), getString(5), getString(6))
         }
         val care = rows("SELECT * FROM CareDirective WHERE episodeId=?") {
             CareDirective(getLong(0), id, Category.valueOf(getString(2)), getString(3),
-                getString(4), Polarity.valueOf(getString(5)), getString(6), getString(7))
+                getString(4), Polarity.valueOf(getString(5)), getString(6), getString(7), getString(8))
         }
         val days = rows("SELECT * FROM DailyLog WHERE episodeId=? ORDER BY logDate") {
             DailyLog(getLong(0), id, getString(2), getInt(3), Delta.valueOf(getString(4)), getString(5))

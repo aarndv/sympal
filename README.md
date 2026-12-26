@@ -4,6 +4,16 @@ SymPal is an offline-first Android companion app for recording symptoms and doct
 
 The [product requirements document](sympal_product_requirements_document.md) describes the two diaries and the clinician brief. The current Android build includes the backend and a temporary test screen.
 
+## Start a diary
+
+Choose **New episode** and enter a patient name, start and visit dates, symptom history and starting severity. Dates use YYYY-MM-DD. The first entry records the baseline. Use **Switch episode or review archive** to return to a diary.
+
+For a post-visit episode, choose **Add care manually** or **Parse post-visit notes with Groq**. Review the draft, correct the labels and times, and confirm the start date. Add one entry per daily dose time. **Reminders** enables the medication schedule and a daily check-in time for that episode. Android may delay delivery.
+
+**Daily check-in** opens the current date within the episode. Choose a severity and tap the outcomes for doses taken or skipped. **Later** keeps a dose unlogged. Activity, food exceptions and notes are optional. Saving works offline. Use **History and earlier dates** to review or correct a day.
+
+Completing or archiving a diary pauses reminders and makes the entries read-only. Reopen it to resume editing. A new visit can have its own episode.
+
 ## Try the demo
 
 Run the debug app in Android Studio. Marco starts with nine days recorded. Open **Daily check-in**, choose headache severity and the two dose outcomes, then save. A typical entry should take 30–60 seconds. A skipped dose can include a reason. Activity, food exceptions and notes are optional.
@@ -19,7 +29,13 @@ Readiness counts five symptom details, one check-in per day and one record per s
 
 ## Optional Groq access
 
-Add `GROQ_API_KEY=your_key_here` to the project's local.properties file and rebuild the debug app. Keep this file and any debug APK containing your key private. Use sample data. The parser sends the entered notes to Groq, and PDF generation sends calculated totals and dated notes. Offline mode provides review questions and a local summary. Parsed drafts are for review.
+Use **Personal Groq key** to store a key on this device. Release builds use the personal key. For development, the debug build can also read `GROQ_API_KEY` from local.properties. Keep that file and any debug APK containing the key private.
+
+The parser sends the entered instructions to Groq. **Generate & share PDF** uses a local summary. **Share PDF with Groq summary** asks before sending calculated totals and dated notes. Use sample data for testing.
+
+## Local storage
+
+The encrypted diary and personal key are tied to this app installation through Android Keystore. Clearing app storage or uninstalling deletes access to them. PDF exports are ordinary readable files in private cache, shared through temporary read grants. The app clears cached briefs older than one hour at startup. Copies saved by other apps follow their own storage settings.
 
 Use **Test Notification Now** to check delivery and the scheduled test to exercise a one-time alarm. Android controls alert presentation and may delay scheduled delivery.
 

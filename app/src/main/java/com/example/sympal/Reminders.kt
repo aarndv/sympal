@@ -10,7 +10,59 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 
+import java.util.Calendar
+import kotlin.concurrent.thread
+
+data class Alert(val epoch: Long, val channel: String)
+
+fun Diary.nextAlerts(now: Long): List<Alert> {
+    val e = episode
+    val checkTime = e.reminderTime ?: return emptyList()
+    if (e.mode != Mode.POST_VISIT || e.phase != Phase.ACTIVE || e.id == Marco.id) return emptyList()
+    val today = localDate(now)
+    val logs = days.associateBy { it.logDate }
+    val recorded = entries.filter { it.status != Status.UNLOGGED }.map { it.dailyLogId to it.directiveId }.toSet()
+    val dates = e.dates().dropWhile { it < today }
+    fun next(time: String, directive: CareDirective?): Alert? {
+        for (date in dates) {
+            val day = logs[date]
+            if (directive == null && day != null) continue
+            if (directive != null && (date < directive.startsOn || (day?.id to directive.id) in recorded)) continue
+            val (year, month, dayOfMonth) = date.split("-").map { it.toInt() }
+            val epoch = Calendar.getInstance().apply {
+                clear()
+                set(year, month - 1, dayOfMonth, time.take(2).toInt(), time.takeLast(2).toInt())
+            }.timeInMillis
+            if (epoch > now) return Alert(epoch, if (directive == null) Reminders.DAILY else Reminders.MEDICATION)
+        }
+        return null
+    }
+    return listOfNotNull(next(checkTime, null)) + directives.filter { it.category == Category.MEDICATION }
+        .mapNotNull { next(it.scheduleTime, it) }
+}
+
 object Reminders {
+    const val UPDATE = "com.example.sympal.UPDATE"
+
+    // One inexact alarm covers all active episodes, including simultaneous doses.
+    @Synchronized fun refresh(context: Context, store: DiaryStore, fired: Long? = null) {
+        val manager = context.getSystemService(AlarmManager::class.java)
+        val intent = Intent(context, ReminderReceiver::class.java).setAction(UPDATE)
+        val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        manager.cancel(PendingIntent.getBroadcast(context, 0, intent, flags))
+        if (!permitted(context)) return
+        val now = System.currentTimeMillis()
+        val diaries = store.episodes().filter { it.phase == Phase.ACTIVE && it.reminderTime != null }
+            .mapNotNull { store.read(it.id) }
+        if (fired != null && now - fired in 0..3600000 && localDate(now) == localDate(fired)) {
+            diaries.flatMap { it.nextAlerts(fired - 1) }.filter { it.epoch <= now }
+                .map { it.channel }.distinct().forEach { post(context, it) }
+        }
+        val next = diaries.flatMap { it.nextAlerts(now) }.minOfOrNull { it.epoch } ?: return
+        val pending = PendingIntent.getBroadcast(context, 0, intent.putExtra("at", next), flags)
+        manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pending)
+    }
+
     const val MEDICATION = "medication_reminders"
     const val DAILY = "daily_checkin"
 
@@ -62,6 +114,19 @@ object Reminders {
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val channel = intent.action ?: return
-        if (channel == Reminders.MEDICATION || channel == Reminders.DAILY) Reminders.post(context, channel)
+        if (channel == Reminders.MEDICATION || channel == Reminders.DAILY) {
+            Reminders.post(context, channel)
+            return
+        }
+        val pending = goAsync()
+        thread {
+            try {
+                DiaryStore(context.applicationContext).use {
+                    Reminders.refresh(context, it, intent.getLongExtra("at", 0).takeIf { time -> time > 0 })
+                }
+            } finally {
+                pending.finish()
+            }
+        }
     }
 }

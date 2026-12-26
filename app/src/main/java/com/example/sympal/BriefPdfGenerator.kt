@@ -41,14 +41,15 @@ object BriefPdfGenerator {
             block("Patient-Reported Regimen and Logs", size = 18f, bold = true)
             block("${episode.patientName}   |   ${episode.createdAt} to ${episode.targetVisitDate}   |   ${episode.mode}")
             block("Visit questions: ${episode.visitQuestions}", 2)
-            heading("Care plan and adherence")
+            heading(if (episode.mode == Mode.POST_VISIT) "Care plan and adherence" else "Symptom diary")
             block(diary.directives.joinToString(" / ") { "${it.label} ${it.scheduleTime}" }.ifBlank { "Symptom diary" }, 2)
             val rate = progress.adherence?.let { "$it%" } ?: "N/A"
-            block("Taken: ${progress.taken} of ${progress.due} due ($rate)     Follow-up readiness: ${progress.readiness}%")
+            val doses = if (episode.mode == Mode.POST_VISIT) "Taken: ${progress.taken} of ${progress.due} due ($rate)     " else ""
+            block("${doses}Follow-up readiness: ${progress.readiness}%")
             heading("Treatment map")
             block("C = complete     P = partial or skipped     - = unlogged")
             paint.textSize = 10f
-            progress.map.values.take(40).forEachIndexed { i, status ->
+            progress.map.values.toList().takeLast(40).forEachIndexed { i, status ->
                 val x = 34f + i % 10 * 52f
                 val top = y + (i / 10) * 22f
                 paint.style = Paint.Style.STROKE
@@ -59,22 +60,24 @@ object BriefPdfGenerator {
                     DayStatus.PARTIAL_OR_SKIPPED_WITH_REASON -> "P"
                     DayStatus.UNLOGGED -> "-"
                 }
-                canvas.drawText("D${i+1}  $code", x + 6, top + 15, paint)
+                canvas.drawText("D${(progress.map.size - 40).coerceAtLeast(0) + i + 1}  $code", x + 6, top + 15, paint)
             }
             y += ((progress.map.size.coerceAtMost(40) + 9) / 10) * 22 + 12
-            if (progress.map.size > 40) block("First 40 days shown")
+            if (progress.map.size > 40) block("Last 40 days shown")
             heading("Symptom trajectory (severity 1–5)")
             block(diary.symptoms.joinToString(" / ") { "${it.symptomName} since ${it.onsetDate}, ${it.typicalFrequency}, triggers: ${it.knownTriggers}, tried: ${it.remediesTried}" }, 2)
-            block(diary.days.joinToString("   ") { "${it.logDate.takeLast(5)}: ${it.symptomSeverity}" }, 3)
+            block(diary.days.takeLast(18).joinToString("   ") { "${it.logDate.takeLast(5)}: ${it.symptomSeverity}" }, 3)
             val dates = diary.days.associate { it.id to it.logDate }
             val labels = diary.directives.associate { it.id to it.label }
             fun events(type: Status) = diary.entries.filter { it.status == type }.joinToString(" / ") {
                 "${dates[it.dailyLogId]}  ${labels[it.directiveId]}: ${it.skipReasonChip ?: it.exceptionDishTag ?: "Recorded"}"
             }.ifBlank { "None recorded" }
-            heading("Skipped doses")
-            block(events(Status.SKIPPED), 3)
-            heading("Food exceptions")
-            block(events(Status.LOGGED_EXCEPTION), 3)
+            if (episode.mode == Mode.POST_VISIT) {
+                heading("Skipped doses")
+                block(events(Status.SKIPPED), 3)
+                heading("Food exceptions")
+                block(events(Status.LOGGED_EXCEPTION), 3)
+            }
             heading("Summary · ${narrative.source}")
             block(narrative.text, 5)
             pdf.finishPage(page)
