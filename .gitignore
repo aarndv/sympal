@@ -1,0 +1,27 @@
+# Local instructions and secrets
+AGENTS.md
+local.properties
+key.properties
+.env
+.env.*
+*.jks
+*.keystore
+
+# Android Studio and build output
+.gradle/
+.kotlin/
+.idea/
+*.iml
+**/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.ap_
+
+# Local system files
+.DS_Store
+Thumbs.db
+*.hprof
+local.properties
