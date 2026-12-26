@@ -118,13 +118,3 @@ Both tracks develop against the exact same Kotlin data classes and SQLite/Room e
 ## 4. Track B: User Interface
 
 SymPal should have a calm, clear, and supportive interface. Patients should be able to complete a brief daily check-in, record missed care with an honest reason, and review their history without feeling judged. The app should make important information easy to find and help patients prepare a useful record for their next appointment.
-
-## 5. Integration & Demo Day Milestones
-
-| Milestone | Target Window | Acceptance Criteria | 
-| ----- | ----- | ----- | 
-| **Contract Lock** | Dec 26 (Night) | Kotlin entities, `food_restrictions.json`, and Marco's 9-day seed structure committed to repo. | 
-| **Parallel Build** | Dec 27 (Day) | Track A passes all steps in `DebugTestScreen`; Track B completes a usable interface using mock state data. |
-| **Integration Hookup** | Dec 27 (Night) | Swap Track B's mock data for Track A's `SymPalViewModel`. Logging Day 10 updates the displayed progress and exported PDF. |
-| **Hardening & Freeze** | Dec 28 (4:00 PM) | Notification trigger verified on device/emulator. Offline Groq fallback tested. Backup screen recording saved. | 
-| **Demo Day** | Dec 29 (9:00 AM) | Reset Marco to Day 9, run the 7-minute Google Meet pitch & live walkthrough. |
