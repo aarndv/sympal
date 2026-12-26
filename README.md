@@ -6,7 +6,9 @@ The [product requirements document](sympal_product_requirements_document.md) des
 
 ## Start a diary
 
-Choose **New episode** and enter a patient name, start and visit dates, symptom history and starting severity. Dates use YYYY-MM-DD. The first entry records the baseline. Use **Switch episode or review archive** to return to a diary.
+Choose **Start a new diary**. Enter your name, choose whether you’re preparing for a visit or following a care plan, and pick your next visit date. The diary starts today by default. You can choose an earlier start date.
+
+Tap **Next** to choose a symptom, when it began, how often it happens and how strong it feels. Choose **Other** to type your own answer. **Add details for your doctor** lets you include triggers, remedies and questions. Tap **Start diary** to save your first entry. Use **Switch episode or review archive** to return to a diary.
 
 For a post-visit episode, choose **Add care manually** or **Parse post-visit notes with Groq**. Review the draft, correct the labels and times, and confirm the start date. Add one entry per daily dose time. **Reminders** enables the medication schedule and a daily check-in time for that episode. Android may delay delivery.
 

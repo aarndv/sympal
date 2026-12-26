@@ -1,6 +1,10 @@
 package com.example.sympal
 
 import android.app.AlertDialog
+import android.app.DatePickerDialog
+import android.view.inputmethod.InputMethodManager
+import java.util.Calendar
+import java.text.DateFormat
 import android.text.InputType
 import android.view.View
 import android.widget.*
@@ -104,7 +108,7 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
                 if (active) checkIn(d, dates[i], state.catalog) else details(d, rows[dates[i]])
             }.show()
         }
-        button("New episode") { intake() }
+        button("Start a new diary") { intake(e) }
         button("Switch episode or review archive") {
             val labels = state.episodes.map { "${it.patientName} · ${it.mode} · ${it.createdAt} · ${it.phase}" }
             AlertDialog.Builder(host).setItems(labels.toTypedArray()) { _, i -> model.open(state.episodes[i].id) }.show()
@@ -174,27 +178,156 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
         }
     }
 
-    private fun intake() = with(Form(host)) {
-        val name = field("Patient name")
-        val mode = pick(listOf("Before visit", "After visit"))
-        val start = field("Start (YYYY-MM-DD)", localDate())
-        val end = field("Visit (YYYY-MM-DD)")
-        val questions = field("Questions for clinician")
-        val symptom = field("Main symptom")
-        val onset = field("Onset (YYYY-MM-DD)", localDate())
-        val frequency = field("Frequency")
-        val triggers = field("Triggers")
-        val remedies = field("Remedies tried")
-        val severity = options("Starting severity", scale)
-        show("New episode") {
-            require(name.value().isNotBlank() && symptom.value().isNotBlank() && frequency.value().isNotBlank()
-                && severity.index() >= 0) { "Enter name, symptom, frequency and severity." }
-            require(onset.value() <= start.value() && start.value() <= localDate() && end.value() >= start.value()) {
-                "Check onset, start and visit dates."
+    private fun intake(current: Episode) {
+        val visit = Form(host)
+        val symptoms = Form(host)
+        val today = Calendar.getInstance()
+        val start = today.clone() as Calendar
+        var appointment: Calendar? = null
+        var onset: Calendar? = null
+        fun Calendar.iso() = localDate(timeInMillis)
+        fun Calendar.display() = DateFormat.getDateInstance(DateFormat.MEDIUM).format(time)
+
+        fun Form.choice(title: String, action: Button.() -> Unit) = Button(host).apply {
+            text = title
+            isAllCaps = false
+            setOnClickListener { action() }
+        }.also { addView(it) }
+
+        fun datePicker(initial: Calendar, min: Calendar? = null, max: Calendar? = null,
+                       selected: (Calendar) -> Unit) {
+            val picker = DatePickerDialog(host, { _, year, month, day ->
+                selected(Calendar.getInstance().apply { set(year, month, day) })
+            }, initial.get(Calendar.YEAR), initial.get(Calendar.MONTH), initial.get(Calendar.DAY_OF_MONTH))
+            min?.let { picker.datePicker.minDate = it.timeInMillis }
+            max?.let { picker.datePicker.maxDate = it.timeInMillis }
+            picker.show()
+        }
+
+        val name = visit.field("Who is this diary for?", current.patientName.takeUnless { current.id == Marco.id }.orEmpty())
+        name.hint = "Your name"
+        name.setSingleLine()
+        val purpose = visit.options("What would you like to do?",
+            listOf("Track symptoms before a visit", "Follow a care plan after a visit")).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        visit.label("When is your next visit?")
+        val endButton = visit.choice("Choose visit date") {
+            datePicker(appointment ?: today, min = start) {
+                appointment = it
+                text = it.display()
             }
-            model.create(name.value(), Mode.entries[mode.selectedItemPosition], start.value(), end.value(),
-                questions.value(), symptom.value(), onset.value(), frequency.value(), triggers.value(),
-                remedies.value(), severity.index() + 1)
+        }
+        visit.choice("Start today · ${start.display()}") {
+            datePicker(start, max = today) {
+                start.timeInMillis = it.timeInMillis
+                text = "Start on ${it.display()}"
+                if (appointment?.let { date -> date.iso() < start.iso() } == true) {
+                    appointment = null
+                    endButton.text = "Choose visit date"
+                }
+            }
+        }
+
+        // Presets cover common answers while keeping free text available.
+        fun Form.answer(title: String, prompt: String, choices: List<String>): () -> String {
+            label(title)
+            val menu = pick(listOf(prompt) + choices + "Other")
+            val custom = EditText(host).apply {
+                hint = "Type your answer"
+                visibility = View.GONE
+                isSaveEnabled = false
+                setSingleLine()
+            }
+            addView(custom)
+            menu.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+                override fun onItemSelected(parent: AdapterView<*>?, v: View?, pos: Int, id: Long) {
+                    custom.visibility = if (pos == menu.count - 1) View.VISIBLE else View.GONE
+                }
+            }
+            return {
+                when (menu.selectedItemPosition) {
+                    0 -> ""
+                    menu.count - 1 -> custom.value()
+                    else -> menu.selectedItem.toString()
+                }
+            }
+        }
+        val symptom = symptoms.answer("What are you feeling?", "Choose a symptom",
+            listOf("Headache", "Cough", "Fever", "Dizziness", "Stomach pain", "Fatigue", "Nausea"))
+        symptoms.label("When did it begin?")
+        val onsetButton = symptoms.choice("Choose a date") {
+            val choices = arrayOf(if (start.iso() == today.iso()) "Today" else "On ${start.display()}",
+                if (start.iso() == today.iso()) "Yesterday" else "The day before", "Pick a date")
+            fun select(date: Calendar) {
+                onset = date
+                text = date.display()
+            }
+            AlertDialog.Builder(host).setItems(choices) { _, index ->
+                if (index == 2) datePicker(onset ?: start, max = start, selected = ::select)
+                else select((start.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, -index) })
+            }.show()
+        }
+        val frequency = symptoms.answer("How often does it happen?", "Choose how often",
+            listOf("Just once", "Occasionally", "A few times a week", "Once a day", "Several times a day", "All the time"))
+        val severity = symptoms.options("How strong is it?   1 = mild, 5 = severe", scale)
+        val extra = symptoms.flag("Add details for your doctor (optional)")
+        val details = Form(host).apply { visibility = View.GONE }
+        symptoms.addView(details)
+        val triggers = details.field("What seems to bring it on?")
+        val remedies = details.field("What have you tried?")
+        val questions = details.field("What would you like to ask?")
+        extra.setOnCheckedChangeListener { _, checked -> details.visibility = if (checked) View.VISIBLE else View.GONE }
+
+        val pages = ViewFlipper(host).apply {
+            addView(ScrollView(host).apply { addView(visit) })
+            addView(ScrollView(host).apply { addView(symptoms) })
+            setMeasureAllChildren(false)
+        }
+        val dialog = AlertDialog.Builder(host).setTitle("1 of 2 · Your visit").setView(pages)
+            .setNegativeButton("Cancel", null).setPositiveButton("Next", null).show()
+        dialog.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        val next = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+        val back = dialog.getButton(AlertDialog.BUTTON_NEGATIVE)
+        fun page(index: Int) {
+            host.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(pages.windowToken, 0)
+            pages.displayedChild = index
+            dialog.setTitle(if (index == 0) "1 of 2 · Your visit" else "2 of 2 · Your symptoms")
+            next.text = if (index == 0) "Next" else "Start diary"
+            back.text = if (index == 0) "Cancel" else "Back"
+        }
+        back.setOnClickListener { if (pages.displayedChild == 0) dialog.dismiss() else page(0) }
+        fun hint(text: String) = Toast.makeText(host, text, Toast.LENGTH_SHORT).show()
+        next.setOnClickListener {
+            if (pages.displayedChild == 0) {
+                when {
+                    name.value().isEmpty() -> { name.error = "Enter your name"; name.requestFocus() }
+                    purpose.index() < 0 -> hint("Choose what you want to track.")
+                    appointment == null -> endButton.performClick()
+                    else -> {
+                        if (onset?.let { it.iso() > start.iso() } == true) {
+                            onset = null
+                            onsetButton.text = "Choose a date"
+                        }
+                        page(1)
+                    }
+                }
+            } else {
+                fun EditText.optional() = if (extra.isChecked) value() else ""
+                when {
+                    symptom().isBlank() -> hint("Choose or type your symptom.")
+                    onset == null -> onsetButton.performClick()
+                    frequency().isBlank() -> hint("Choose how often it happens.")
+                    severity.index() < 0 -> hint("Choose a number from 1 to 5.")
+                    else -> {
+                        model.create(name.value(), Mode.entries[purpose.index()], start.iso(),
+                            appointment!!.iso(), questions.optional(), symptom(), onset!!.iso(),
+                            frequency(), triggers.optional(), remedies.optional(), severity.index() + 1)
+                        dialog.dismiss()
+                    }
+                }
+            }
         }
     }
 
