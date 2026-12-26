@@ -8,9 +8,11 @@ The [product requirements document](sympal_product_requirements_document.md) des
 
 Choose **Start a new diary**. Enter your name, choose whether you’re preparing for a visit or following a care plan, and pick your next visit date. The diary starts today by default. You can choose an earlier start date.
 
-Tap **Next** to choose a symptom, when it began, how often it happens and how strong it feels. Choose **Other** to type your own answer. **Add details for your doctor** lets you include triggers, remedies and questions. Tap **Start diary** to save your first entry. Use **Switch episode or review archive** to return to a diary.
+Tap **Next**. If the calendar opens, confirm the visit date to continue. For a post-visit diary, enter your doctor's instructions in **Your care plan**. You can add medicines, activities and food restrictions manually or review suggestions from Groq. Set the first and last day for each instruction. Choose the same date twice for a single day.
 
-For a post-visit episode, choose **Add care manually** or **Parse post-visit notes with Groq**. Review the draft, correct the labels and times, and confirm the start date. Add one entry per daily dose time. **Reminders** enables the medication schedule and a daily check-in time for that episode. Android may delay delivery.
+Enter one daily question per line. **Customize questions for a date** replaces the usual questions on that day. You can revisit these settings in **Plan**. **Reminders** enables the medication schedule and a daily check-in time. Android may delay delivery.
+
+The last step asks about your symptom, when it began, how often it happens and how strong it feels. **Add details for your doctor** lets you include triggers, remedies and questions for the visit. Tap **Start diary** to save. **Today** contains check-ins and diary switching. **More** contains PDF export, diary management and demo tools.
 
 **Daily check-in** opens the current date within the episode. Choose a severity and tap the outcomes for doses taken or skipped. **Later** keeps a dose unlogged. Activity, food exceptions and notes are optional. Saving works offline. Use **History and earlier dates** to review or correct a day.
 

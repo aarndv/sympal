@@ -23,16 +23,50 @@ enum class DayStatus { COMPLETE, PARTIAL_OR_SKIPPED_WITH_REASON, UNLOGGED }
 data class Episode(val id: Long, val patientName: String, val mode: Mode,
     val targetVisitDate: String, val visitQuestions: String, val createdAt: String,
     val phase: Phase = Phase.ACTIVE, val closedAt: String? = null,
-    val reminderTime: String? = null, val prompts: String = "")
+    val reminderTime: String? = null, val prompts: String = "",
+    val instructions: String = "", val questionOverrides: Map<String, String> = emptyMap()) {
+    fun questionsOn(date: String) = (questionOverrides[date] ?: prompts).lines()
+        .map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+}
 data class SymptomProfile(val id: Long, val episodeId: Long, val symptomName: String,
     val onsetDate: String, val typicalFrequency: String, val knownTriggers: String,
     val remediesTried: String = "")
 data class CareDirective(val id: Long, val episodeId: Long, val category: Category,
     val label: String, val scheduleTime: String, val polarity: Polarity,
     val foodCatalogKey: String? = null, val provenance: String = "PATIENT_REPORTED",
-    val startsOn: String = "")
+    val startsOn: String = "", val endsOn: String = "") {
+    fun applies(date: String) = date >= startsOn && (endsOn.isEmpty() || date <= endsOn)
+}
+data class CarePlan(
+    val instructions: String = "", val questions: String = "",
+    val overrides: Map<String, String> = emptyMap(), val items: List<CareDirective> = emptyList()
+) {
+    fun itemsFor(e: Episode): List<CareDirective> {
+        require(e.mode == Mode.POST_VISIT || items.isEmpty())
+        val dates = e.dates().toSet()
+        require(overrides.keys.all { it in dates }) { "Choose dates within this diary." }
+        val mapped = items.map { it.copy(episodeId = e.id) }
+        mapped.forEachIndexed { i, item ->
+            val start = item.startsOn.ifEmpty { e.createdAt }
+            val end = item.endsOn.ifEmpty { e.targetVisitDate }
+            require(start in dates && end in dates && start <= end) { "Check the dates for ${item.label}." }
+            require(item.label.isNotBlank()) { "Enter a care instruction." }
+            require(item.category != Category.MEDICATION || validTime(item.scheduleTime)) {
+                "Choose a dose time for ${item.label}."
+            }
+            require(mapped.take(i).none { other ->
+                other.category == item.category && other.label.equals(item.label, true) &&
+                    other.scheduleTime == item.scheduleTime && other.startsOn <= end &&
+                    other.endsOn.ifEmpty { e.targetVisitDate } >= start
+            }) { "Check the repeated instruction for ${item.label}." }
+        }
+        return mapped
+    }
+}
+
 data class DailyLog(val id: Long, val episodeId: Long, val logDate: String,
-    val symptomSeverity: Int, val symptomDelta: Delta, val anomalyNote: String? = null)
+    val symptomSeverity: Int, val symptomDelta: Delta, val anomalyNote: String? = null,
+    val responses: Map<String, String> = emptyMap())
 data class DirectiveLog(val id: Long, val dailyLogId: Long, val directiveId: Long,
     val status: Status, val skipReasonChip: String? = null, val exceptionDishTag: String? = null)
 
@@ -68,14 +102,14 @@ fun Diary.progress(throughDate: String, throughTime: String = "23:59"): Progress
     // One point per check-in, documented dose and completed symptom attribute.
     val fields = symptoms.flatMap { listOf(it.symptomName, it.onsetDate, it.typicalFrequency, it.knownTriggers, it.remediesTried) }
     var points = fields.count { it.isNotBlank() }
-    val possible = fields.size + dates.size + meds.sumOf { med -> dates.count { it >= med.startsOn } }
+    val possible = fields.size + dates.size + meds.sumOf { med -> dates.count(med::applies) }
     val grid = dates.associateWith { date ->
         if (date > throughDate) return@associateWith DayStatus.UNLOGGED
         val day = logs[date]
         if (day != null) points++
         var complete = true
         for (med in meds) {
-            if (date < med.startsOn) continue
+            if (!med.applies(date)) continue
             val entry = day?.let { actions[it.id to med.id] }
             if (date == throughDate && med.scheduleTime > throughTime &&
                 (entry == null || entry.status == Status.UNLOGGED)) {
@@ -119,7 +153,7 @@ fun Diary.checkIn(date: String, severity: Int, answers: Map<Long, Answer>, note:
     }
     val day = DailyLog(id, episode.id, date, severity, delta, note?.trim()?.ifEmpty { null })
     val actions = answers.map { (key, answer) ->
-        val item = directives.single { it.id == key && it.startsOn <= date }
+        val item = directives.single { it.id == key && it.applies(date) }
         require(episode.mode == Mode.POST_VISIT)
         require(when (item.category) {
             Category.MEDICATION -> answer.status in listOf(Status.TAKEN, Status.SKIPPED, Status.UNLOGGED)

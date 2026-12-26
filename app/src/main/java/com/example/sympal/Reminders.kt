@@ -27,7 +27,7 @@ fun Diary.nextAlerts(now: Long): List<Alert> {
         for (date in dates) {
             val day = logs[date]
             if (directive == null && day != null) continue
-            if (directive != null && (date < directive.startsOn || (day?.id to directive.id) in recorded)) continue
+            if (directive != null && (!directive.applies(date) || (day?.id to directive.id) in recorded)) continue
             val (year, month, dayOfMonth) = date.split("-").map { it.toInt() }
             val epoch = Calendar.getInstance().apply {
                 clear()

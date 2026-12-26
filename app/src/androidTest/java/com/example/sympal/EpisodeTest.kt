@@ -68,6 +68,29 @@ class EpisodeTest {
         }
     }
 
+    @Test fun daySpecificCareAndQuestions() {
+        DiaryStore(context, null).use { db ->
+            val date = "2024-02-27"
+            val question = "How was your sleep?"
+            val plan = CarePlan("Written instructions", "How do you feel?", mapOf(date to question),
+                listOf(CareDirective(800, e.id, Category.MEDICATION, "Tablet", "09:00",
+                    Polarity.PERFORM, startsOn = date, endsOn = date)))
+            db.startDiary(e, profile, 2)
+            db.updatePlan(e.id, plan)
+            val diary = db.read(e.id)!!
+            assertEquals(plan.instructions, diary.episode.instructions)
+            assertEquals(listOf(question), diary.episode.questionsOn(date))
+            assertEquals(listOf(plan.questions), diary.episode.questionsOn(e.createdAt))
+            assertEquals(1, diary.progress(e.targetVisitDate).due)
+            val (day, entries) = diary.checkIn(date, 3, mapOf(800L to Answer(Status.TAKEN)), null)
+            db.saveDay(day.copy(responses = mapOf(question to "Good")), entries)
+            db.updatePlan(e.id, plan.copy(overrides = emptyMap()))
+            assertEquals("Good", db.read(e.id)!!.days.last().responses[question])
+            assertTrue(runCatching { db.updatePlan(e.id, CarePlan()) }.isFailure)
+            assertEquals(1, db.read(e.id)!!.entries.size)
+        }
+    }
+
     @Test fun preVisitDiary() {
         DiaryStore(context, null).use { db ->
             db.startDiary(e.copy(mode = Mode.PRE_VISIT), profile, 5)

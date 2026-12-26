@@ -9,8 +9,37 @@ import android.text.InputType
 import android.view.View
 import android.widget.*
 
-private class Form(val host: MainActivity) : LinearLayout(host) {
-    init { orientation = VERTICAL }
+internal class Form(val host: MainActivity, padded: Boolean = true) : LinearLayout(host) {
+    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+    init {
+        orientation = VERTICAL
+        if (padded) setPadding(dp(18), dp(10), dp(18), dp(18))
+    }
+    fun heading(title: String) = addView(TextView(host).apply {
+        text = title
+        textSize = 19f
+        setTextColor(0xff153c3a.toInt())
+        setTypeface(typeface, android.graphics.Typeface.BOLD)
+        setPadding(0, dp(16), 0, dp(6))
+    })
+    fun action(title: String, primary: Boolean = false, click: () -> Unit): Button {
+        val button = Button(host).apply {
+            text = title
+            isAllCaps = false
+            textSize = 16f
+            minHeight = dp(48)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            setTextColor(if (primary) android.graphics.Color.WHITE else 0xff134842.toInt())
+            val shape = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(12).toFloat()
+                setColor(if (primary) 0xff14675e.toInt() else 0xffedf5f3.toInt())
+            }
+            background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x2814675e), shape, null)
+            setOnClickListener { click() }
+        }
+        addView(button, LayoutParams(-1, -2).apply { setMargins(0, dp(4), 0, dp(4)) })
+        return button
+    }
     fun label(text: String) = addView(TextView(host).also { it.text = text })
     fun field(title: String, initial: String = ""): EditText {
         label(title)
@@ -63,7 +92,7 @@ private class Form(val host: MainActivity) : LinearLayout(host) {
 }
 
 private fun RadioGroup.index() = indexOfChild(findViewById<View>(checkedRadioButtonId))
-private fun EditText.value() = text.toString().trim()
+internal fun EditText.value() = text.toString().trim()
 private val scale = (1..5).map { it.toString() }
 
 class DebugTestScreen(private val host: MainActivity, private val model: SymPalViewModel,
@@ -71,111 +100,114 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
     private val column = Form(host)
     init { addView(column) }
 
-    private fun button(label: String, action: () -> Unit) {
-        column.addView(Button(host).apply {
-            text = label
-            isAllCaps = false
-            setOnClickListener { action() }
-        })
-    }
+    private var section = 0
+    private fun button(label: String, action: () -> Unit) { column.action(label, click = action) }
+    private fun modeLabel(e: Episode) = if (e.mode == Mode.POST_VISIT) "After visit" else "Before visit"
 
     fun render(state: TestState) {
         column.removeAllViews()
-        if (state.draft == null || state.busy) column.label(state.message)
-        if (state.busy) return
-        val d = state.diary ?: return
+        if (state.busy || state.diary == null) {
+            column.heading(state.message)
+            return
+        }
+        val d = state.diary
         val e = d.episode
         val p = state.progress!!
         val demo = e.id == Marco.id
         val post = e.mode == Mode.POST_VISIT
         val active = e.phase == Phase.ACTIVE
         val date = if (demo) e.targetVisitDate else minOf(localDate(), e.targetVisitDate)
-        column.label("${e.patientName} · ${e.mode} · ${e.phase}\n${e.createdAt} to ${e.targetVisitDate}")
-        column.label("${d.days.size}/${p.map.size} days · Readiness ${p.readiness}%" +
-            if (post) " · Taken ${p.taken}/${p.due}" else "")
-        if (active) button("Daily check-in · $date") {
-            val today = if (demo) date else minOf(localDate(), e.targetVisitDate)
-            checkIn(d, today, state.catalog)
+        column.heading("SymPal   ·   ${e.patientName}")
+        column.label("${modeLabel(e)}   ·   Visit ${e.targetVisitDate}" + if (active) "" else " · ${e.phase.name.lowercase()}")
+        val tabs = LinearLayout(host)
+        column.addView(tabs)
+        listOf("Today", "Plan", "More").forEachIndexed { i, title ->
+            val cell = Form(host, false)
+            tabs.addView(cell, LinearLayout.LayoutParams(0, -2, 1f))
+            cell.action(title, i == section) { section = i; render(model.state.value) }
         }
-        button("History and earlier dates") {
-            val rows = d.days.associateBy { it.logDate }
-            val dates = e.dates().filter { it <= date }.reversed()
-            val labels = dates.map { day ->
-                val log = rows[day]
-                "$day · " + if (log == null) "Unlogged" else "${log.symptomSeverity}/5 · ${p.map[day]}"
+        if (state.message.isNotBlank() && state.message != "Ready") column.label(state.message)
+        if (section == 0) {
+            column.heading("Daily check-in")
+            column.label("${d.days.size} of ${p.map.size} days logged   ·   ${p.readiness}% ready")
+            if (post) column.label("${p.taken} of ${p.due} doses taken")
+            if (active) column.action("Check in  ·  $date", true) { checkIn(d, date, state.catalog) }
+            button("History and earlier dates") {
+                val rows = d.days.associateBy { it.logDate }
+                val dates = e.dates().filter { it <= date }.reversed()
+                val labels = dates.map { day ->
+                    val log = rows[day]
+                    "$day · " + if (log == null) "Unlogged" else "${log.symptomSeverity}/5 · ${p.map[day]}"
+                }
+                AlertDialog.Builder(host).setTitle("History").setItems(labels.toTypedArray()) { _, i ->
+                    if (active) checkIn(d, dates[i], state.catalog) else details(d, rows[dates[i]])
+                }.show()
             }
-            AlertDialog.Builder(host).setTitle("History").setItems(labels.toTypedArray()) { _, i ->
-                if (active) checkIn(d, dates[i], state.catalog) else details(d, rows[dates[i]])
-            }.show()
-        }
-        button("Start a new diary") { intake(e) }
-        button("Switch episode or review archive") {
-            val labels = state.episodes.map { "${it.patientName} · ${it.mode} · ${it.createdAt} · ${it.phase}" }
-            AlertDialog.Builder(host).setItems(labels.toTypedArray()) { _, i -> model.open(state.episodes[i].id) }.show()
-        }
-        if (active && post) {
-            button("Parse post-visit notes with Groq") {
-                with(Form(host)) {
-                    val notes = field("Send only care instructions to Groq", if (demo)
-                        "Take morning tablet at 08:00. Limit sugar. Walk after lunch." else "")
-                    show("Draft care instructions", "Send to Groq") {
-                        require(notes.value().length in 1..4000) { "Enter 1–4000 characters." }
-                        model.parse(notes.value())
+            column.heading("Diaries")
+            button("Start a new diary") { intake(e) }
+            button("Switch episode or review archive") {
+                val labels = state.episodes.map { "${it.patientName} · ${modeLabel(it)} · ${it.createdAt} · ${it.phase.name.lowercase()}" }
+                AlertDialog.Builder(host).setItems(labels.toTypedArray()) { _, i -> section = 0; model.open(state.episodes[i].id) }.show()
+            }
+        } else if (section == 1) {
+            column.heading("Care and daily questions")
+            if (active && !post) {
+                column.action("Edit daily questions", true) {
+                    with(Form(host)) {
+                        val input = field("Every day · one question per line", e.prompts)
+                        show("Daily questions") { model.updatePlan(CarePlan(questions = input.value())) }
                     }
                 }
             }
-            if (state.draft != null) {
-                if (state.draft.directives.isNotEmpty())
-                    button("Review and confirm draft") { review(e, state.draft.directives, state.catalog) }
-                column.label(state.message)
-            }
-            button("Add care manually") { review(e, emptyList(), state.catalog) }
-            if (!demo) button("Reminders · ${e.reminderTime ?: "off"}") {
-                with(Form(host)) {
-                    val time = field("Daily check-in time (HH:mm). Clear to turn off all reminders.", e.reminderTime ?: "19:00")
-                    label("Includes medication reminders at each saved dose time.")
-                    show("Reminders") {
-                        require(time.value().isEmpty() || validTime(time.value())) { "Use HH:mm." }
-                        if (time.value().isEmpty()) model.reminders(null) else host.enable(time.value())
+            if (active && post) {
+                column.action("Edit care and questions", true) {
+                    val editor = PlanEditor(host, model, { e }, d)
+                    editor.form.show("Your care plan") { model.updatePlan(editor.value()) }
+                }
+                if (!demo) button("Reminders · ${e.reminderTime ?: "off"}") {
+                    with(Form(host)) {
+                        val time = field("Daily check-in time (HH:mm). Clear to turn off all reminders.", e.reminderTime ?: "19:00")
+                        label("Includes medication reminders at each saved dose time.")
+                        show("Reminders") {
+                            require(time.value().isEmpty() || validTime(time.value())) { "Use HH:mm." }
+                            if (time.value().isEmpty()) model.reminders(null) else host.enable(time.value())
+                        }
                     }
                 }
             }
-        }
-        button("Generate & share PDF") { model.export(false) }
-        button("Share PDF with Groq summary") {
-            AlertDialog.Builder(host).setMessage("Send totals and dated notes to Groq for a draft summary?")
-                .setPositiveButton("Send") { _, _ -> model.export(true) }.setNegativeButton("Cancel", null).show()
-        }
-        if (!demo) {
-            if (active) button("Complete episode") { model.phase(Phase.COMPLETED) }
-            if (e.phase != Phase.ARCHIVED) button("Archive episode") { model.phase(Phase.ARCHIVED) }
-            if (!active) button("Reopen episode") { model.phase(Phase.ACTIVE) }
+            if (e.instructions.isNotBlank()) column.label(e.instructions)
+            d.directives.forEach { column.label("• ${it.label} ${it.scheduleTime}  ·  ${it.startsOn.ifEmpty { e.createdAt }} to ${it.endsOn.ifEmpty { e.targetVisitDate }}") }
+            e.questionsOn(date).forEach { column.label("• $it") }
+            column.heading("Symptoms")
+            d.symptoms.forEach { column.label("${it.symptomName} since ${it.onsetDate} · ${it.typicalFrequency}") }
+            if (e.visitQuestions.isNotBlank()) column.label(e.visitQuestions)
         } else {
-            button("Reset Marco Seed (Day 9)") { model.resetDemoState() }
-            button("Log Mock Day 10 Check-In") { model.mockDayTen() }
-            button("Test Notification Now") { notifyTest(false) }
-            button("Schedule medication test in 1 minute") { notifyTest(true) }
-        }
-        button("Personal Groq key") {
-            with(Form(host)) {
-                val key = field("Key for this device. Clear to reset.")
-                key.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-                show("Groq") { model.key(key.value()) }
+            column.heading("Visit brief")
+            button("Generate & share PDF") { model.export(false) }
+            button("Share PDF with Groq summary") {
+                AlertDialog.Builder(host).setMessage("Send totals and dated notes to Groq for a draft summary?")
+                    .setPositiveButton("Send") { _, _ -> model.export(true) }.setNegativeButton("Cancel", null).show()
+            }
+            column.heading(if (demo) "Demo tools" else "Manage diary")
+            if (!demo) {
+                if (active) button("Complete episode") { model.phase(Phase.COMPLETED) }
+                if (e.phase != Phase.ARCHIVED) button("Archive episode") { model.phase(Phase.ARCHIVED) }
+                if (!active) button("Reopen episode") { model.phase(Phase.ACTIVE) }
+            } else {
+                button("Reset Marco Seed (Day 9)") { model.resetDemoState() }
+                button("Log Mock Day 10 Check-In") { model.mockDayTen() }
+                button("Test Notification Now") { notifyTest(false) }
+                button("Schedule medication test in 1 minute") { notifyTest(true) }
+            }
+            button("Personal Groq key") {
+                with(Form(host)) {
+                    val key = field("Key for this device. Clear to reset.")
+                    key.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+                    show("Groq") { model.key(key.value()) }
+                }
             }
         }
-        column.label(e.visitQuestions)
-        d.symptoms.forEach { column.label("${it.symptomName} since ${it.onsetDate} · ${it.typicalFrequency} · ${it.knownTriggers} · ${it.remediesTried}") }
-        d.directives.forEach { column.label("${it.label} ${it.scheduleTime} · from ${it.startsOn.ifEmpty { e.createdAt }}") }
-        column.label(p.map.values.takeLastDays())
         scrollTo(0, 0)
-    }
-
-    private fun Collection<DayStatus>.takeLastDays() = toList().takeLast(30).joinToString(" ") {
-        when (it) {
-            DayStatus.COMPLETE -> "C"
-            DayStatus.PARTIAL_OR_SKIPPED_WITH_REASON -> "P"
-            DayStatus.UNLOGGED -> "-"
-        }
     }
 
     private fun intake(current: Episode) {
@@ -212,12 +244,14 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
             orientation = LinearLayout.VERTICAL
         }
         visit.label("When is your next visit?")
-        val endButton = visit.choice("Choose visit date") {
+        fun Button.pickVisit(done: () -> Unit = {}) {
             datePicker(appointment ?: today, min = start) {
                 appointment = it
                 text = it.display()
+                done()
             }
         }
+        val endButton = visit.choice("Choose visit date") { pickVisit() }
         visit.choice("Start today · ${start.display()}") {
             datePicker(start, max = today) {
                 start.timeInMillis = it.timeInMillis
@@ -273,45 +307,68 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
             listOf("Just once", "Occasionally", "A few times a week", "Once a day", "Several times a day", "All the time"))
         val severity = symptoms.options("How strong is it?   1 = mild, 5 = severe", scale)
         val extra = symptoms.flag("Add details for your doctor (optional)")
-        val details = Form(host).apply { visibility = View.GONE }
+        val details = Form(host, false).apply { visibility = View.GONE }
         symptoms.addView(details)
         val triggers = details.field("What seems to bring it on?")
         val remedies = details.field("What have you tried?")
         val questions = details.field("What would you like to ask?")
         extra.setOnCheckedChangeListener { _, checked -> details.visibility = if (checked) View.VISIBLE else View.GONE }
 
+        fun post() = purpose.index() == 1
+        val editor = PlanEditor(host, model, {
+            Episode(0, name.value(), Mode.POST_VISIT, appointment!!.iso(), questions.value(), start.iso())
+        })
         val pages = ViewFlipper(host).apply {
             addView(ScrollView(host).apply { addView(visit) })
             addView(ScrollView(host).apply { addView(symptoms) })
+            addView(ScrollView(host).apply { addView(editor.form) })
             setMeasureAllChildren(false)
         }
-        val dialog = AlertDialog.Builder(host).setTitle("1 of 2 · Your visit").setView(pages)
+        val dialog = AlertDialog.Builder(host).setTitle("Your visit").setView(pages)
             .setNegativeButton("Cancel", null).setPositiveButton("Next", null).show()
         dialog.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         val next = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
         val back = dialog.getButton(AlertDialog.BUTTON_NEGATIVE)
         fun page(index: Int) {
             host.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(pages.windowToken, 0)
-            pages.displayedChild = index
-            dialog.setTitle(if (index == 0) "1 of 2 · Your visit" else "2 of 2 · Your symptoms")
-            next.text = if (index == 0) "Next" else "Start diary"
+            val count = if (post()) 3 else 2
+            pages.displayedChild = if (post() && index > 0) 3 - index else index
+            val titles = if (post()) listOf("Your visit", "Your care plan", "Your symptoms")
+                else listOf("Your visit", "Your symptoms")
+            dialog.setTitle("${index + 1} of $count · ${titles[index]}")
+            next.text = if (index + 1 < count) "Next" else "Start diary"
             back.text = if (index == 0) "Cancel" else "Back"
         }
-        back.setOnClickListener { if (pages.displayedChild == 0) dialog.dismiss() else page(0) }
+        purpose.setOnCheckedChangeListener { _, _ -> page(0) }
+        back.setOnClickListener {
+            when {
+                pages.displayedChild == 0 -> dialog.dismiss()
+                pages.displayedChild == 1 && post() -> page(1)
+                else -> page(0)
+            }
+        }
+        fun advance() {
+            if (onset?.let { it.iso() > start.iso() } == true) {
+                onset = null
+                onsetButton.text = "Choose a date"
+            }
+            page(1)
+        }
         fun hint(text: String) = Toast.makeText(host, text, Toast.LENGTH_SHORT).show()
         next.setOnClickListener {
             if (pages.displayedChild == 0) {
                 when {
                     name.value().isEmpty() -> { name.error = "Enter your name"; name.requestFocus() }
                     purpose.index() < 0 -> hint("Choose what you want to track.")
-                    appointment == null -> endButton.performClick()
-                    else -> {
-                        if (onset?.let { it.iso() > start.iso() } == true) {
-                            onset = null
-                            onsetButton.text = "Choose a date"
-                        }
-                        page(1)
-                    }
+                    appointment == null -> endButton.pickVisit(::advance)
+                    else -> advance()
+                }
+            } else if (pages.displayedChild == 2) {
+                try {
+                    editor.value()
+                    page(2)
+                } catch (ex: IllegalArgumentException) {
+                    hint(ex.message.orEmpty())
                 }
             } else {
                 fun EditText.optional() = if (extra.isChecked) value() else ""
@@ -321,43 +378,20 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
                     frequency().isBlank() -> hint("Choose how often it happens.")
                     severity.index() < 0 -> hint("Choose a number from 1 to 5.")
                     else -> {
+                        val plan = try {
+                            if (post()) editor.value() else CarePlan()
+                        } catch (ex: IllegalArgumentException) {
+                            hint(ex.message.orEmpty())
+                            return@setOnClickListener
+                        }
+                        section = 0
                         model.create(name.value(), Mode.entries[purpose.index()], start.iso(),
                             appointment!!.iso(), questions.optional(), symptom(), onset!!.iso(),
-                            frequency(), triggers.optional(), remedies.optional(), severity.index() + 1)
+                            frequency(), triggers.optional(), remedies.optional(), severity.index() + 1, plan)
                         dialog.dismiss()
                     }
                 }
             }
-        }
-    }
-
-    private fun review(e: Episode, items: List<CareDirective>, catalog: Map<String, List<String>>) = with(Form(host)) {
-        val start = field("Applies from (YYYY-MM-DD)", minOf(localDate(), e.targetVisitDate))
-        val readers = (items.ifEmpty { listOf(CareDirective(0, e.id, Category.MEDICATION, "", "", Polarity.PERFORM)) })
-            .map { item ->
-                val include = flag("Include instruction", true)
-                val category = pick(Category.entries.map { it.name }, item.category.name)
-                val label = field("Instruction", item.label)
-                val time = field("Dose time (HH:mm)", item.scheduleTime)
-                val food = pick(listOf("Food category") + catalog.keys, item.foodCatalogKey)
-                val read = fun(): CareDirective? {
-                    if (!include.isChecked) return null
-                    val type = Category.entries[category.selectedItemPosition]
-                    val avoid = type == Category.FOOD_RESTRICTION
-                    require(label.value().isNotEmpty()) { "Enter the instruction." }
-                    require(type != Category.MEDICATION || validTime(time.value())) { "Set a dose time using HH:mm." }
-                    require(!avoid || food.selectedItemPosition > 0) { "Select a food category." }
-                    return item.copy(category = type, label = label.value(),
-                        scheduleTime = if (type == Category.MEDICATION) time.value() else "",
-                        foodCatalogKey = if (avoid) food.selectedItem.toString() else null,
-                        polarity = if (avoid) Polarity.AVOID else Polarity.PERFORM)
-                }
-                read
-            }
-        show("Review care", "Confirm") {
-            val care = readers.mapNotNull { it() }
-            require(start.value() in e.dates() && care.isNotEmpty()) { "Select care and a date within the episode." }
-            model.confirm(care, start.value(), items.isNotEmpty())
         }
     }
 
@@ -368,6 +402,7 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
                 val label = d.directives.first { it.id == entry.directiveId }.label
                 appendLine("$label · ${entry.status} ${entry.skipReasonChip ?: entry.exceptionDishTag.orEmpty()}")
             }
+            day.responses.forEach { (q, answer) -> appendLine("$q $answer") }
             append(day.anomalyNote.orEmpty())
         }
         AlertDialog.Builder(host).setMessage(text).setPositiveButton("Close", null).show()
@@ -379,7 +414,7 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
         val severity = options(d.symptoms.firstOrNull()?.symptomName ?: "Severity", scale,
             (day?.symptomSeverity ?: 0) - 1)
         val answers = mutableMapOf<Long, () -> Answer?>()
-        val applicable = d.directives.filter { it.startsOn <= date }
+        val applicable = d.directives.filter { it.applies(date) }
         val due = applicable.filter {
             it.category == Category.MEDICATION && (date < localDate() || it.scheduleTime <= localTime() &&
                 date == localDate()) && previous[it.id]?.status in listOf(null, Status.UNLOGGED)
@@ -429,11 +464,14 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
                 }
             }
         }
-        val note = field(d.episode.prompts.ifBlank { "Note (optional)" }, day?.anomalyNote.orEmpty())
+        val prompts = (d.episode.questionsOn(date) + day?.responses.orEmpty().keys).distinct()
+        val responses = prompts.associateWith { q -> field(q, day?.responses?.get(q).orEmpty()) }
+        val note = field("Note (optional)", day?.anomalyNote.orEmpty())
         show(date) {
             require(severity.index() >= 0) { "Choose a severity." }
             val values = answers.mapNotNull { (id, read) -> read()?.let { id to it } }.toMap()
-            model.checkIn(date, severity.index() + 1, values, note.value())
+            model.checkIn(date, severity.index() + 1, values, note.value(),
+                responses.mapValues { it.value.value() }.filterValues { it.isNotBlank() })
         }
     }
 }

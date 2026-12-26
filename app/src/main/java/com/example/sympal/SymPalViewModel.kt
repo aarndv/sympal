@@ -9,7 +9,7 @@ import java.io.File
 
 data class TestState(
     val diary: Diary? = null, val progress: Progress? = null,
-    val currentDate: String = localDate(), val episodes: List<Episode> = emptyList(), val draft: Draft? = null,
+    val currentDate: String = localDate(), val episodes: List<Episode> = emptyList(),
     val catalog: Map<String, List<String>> = emptyMap(),
     val message: String = "", val busy: Boolean = false, val pdf: File? = null
 )
@@ -56,7 +56,7 @@ class SymPalViewModel(private val app: Application) : AndroidViewModel(app) {
         val alerts = runCatching { Reminders.refresh(app, db) }
         return state.copy(diary = diary, progress = diary.currentProgress(), episodes = db.episodes(),
             message = if (alerts.isSuccess) message else "$message · Check alarm settings",
-            draft = null, pdf = null)
+            pdf = null)
     }
 
     fun refreshClock() {
@@ -70,14 +70,15 @@ class SymPalViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun create(name: String, mode: Mode, start: String, end: String, questions: String,
                symptom: String, onset: String, frequency: String, triggers: String, remedies: String,
-               baseline: Int) = runTask {
+               baseline: Int, plan: CarePlan = CarePlan()) = runTask {
         val id = recordId()
-        val episode = Episode(id, name.trim(), mode, end, questions, start)
+        val episode = Episode(id, name.trim(), mode, end, questions, start, instructions = plan.instructions,
+            prompts = plan.questions, questionOverrides = plan.overrides)
         require(start <= localDate() && onset <= start && symptom.isNotBlank() && frequency.isNotBlank())
         episode.copy(createdAt = onset, targetVisitDate = start).dates()
         val profile = SymptomProfile(recordId(), id, symptom, onset, frequency, triggers, remedies)
-        db.startDiary(episode, profile, baseline)
-        snapshot(it, "Baseline saved", id)
+        db.startDiary(episode, profile, baseline, plan.itemsFor(episode))
+        snapshot(it, "Diary started", id)
     }
 
     fun phase(phase: Phase) = runTask {
@@ -101,21 +102,19 @@ class SymPalViewModel(private val app: Application) : AndroidViewModel(app) {
         snapshot(it, "Mock Day 10 saved", Marco.id)
     }
 
-    fun checkIn(date: String, severity: Int, answers: Map<Long, Answer>, note: String) = runTask {
+    fun checkIn(date: String, severity: Int, answers: Map<Long, Answer>, note: String, responses: Map<String, String>) = runTask {
         val (day, actions) = it.diary!!.checkIn(date, severity, answers, note)
-        db.saveDay(day, actions)
+        db.saveDay(day.copy(responses = responses), actions)
         snapshot(it, "Check-in saved · $date")
     }
 
-    fun parse(notes: String) = runTask {
-        val draft = client().parse(notes, it.catalog, it.diary!!.episode.id)
-        it.copy(message = draft.json(), draft = draft, pdf = null)
+    suspend fun draftCare(notes: String): Draft = withContext(Dispatchers.IO) {
+        client().parse(notes, state.value.catalog, 0)
     }
 
-    fun confirm(items: List<CareDirective>, start: String, fromDraft: Boolean) = runTask {
-        val prompts = if (fromDraft) it.draft?.questions.orEmpty() else emptyList()
-        db.confirm(it.diary!!.episode.id, Draft(items, prompts, "Reviewed"), start)
-        snapshot(it, "Care plan saved")
+    fun updatePlan(plan: CarePlan) = runTask {
+        db.updatePlan(it.diary!!.episode.id, plan)
+        snapshot(it, "Care and questions saved")
     }
 
     fun key(value: String) = runTask {
