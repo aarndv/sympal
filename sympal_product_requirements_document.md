@@ -117,4 +117,4 @@ Both tracks develop against the exact same Kotlin data classes and SQLite/Room e
 
 ## 4. Track B: User Interface
 
-SymPal should have a calm, clear, and supportive interface. Patients should be able to complete a brief daily check-in, record missed care with an honest reason, and review their history without feeling judged. The app should make important information easy to find and help patients prepare a useful record for their next appointment.
+SymPal should have a calm, clear, and supportive interface. A typical daily check-in should take 30–60 seconds, from opening the diary to saving the entry. Patients should be able to record a reason for missed care and review their history without feeling judged. The app should make important information easy to find and help patients prepare a useful record for their next appointment.

@@ -1,7 +1,16 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 }
+
+val localSettings = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+val groqKey = localSettings.getProperty("GROQ_API_KEY", "").trim()
+require(groqKey.matches(Regex("[A-Za-z0-9_-]*"))) { "Invalid Groq key format" }
 
 android {
     namespace = "com.example.sympal"
@@ -20,7 +29,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            buildConfigField("String", "GROQ_API_KEY", "\"$groqKey\"")
+        }
         release {
+            buildConfigField("String", "GROQ_API_KEY", "\"\"")
             optimization {
                 enable = false
             }
@@ -31,11 +44,13 @@ android {
         targetCompatibility = JavaVersion.VERSION_11
     }
     buildFeatures {
+        buildConfig = true
         compose = true
     }
 }
 
 dependencies {
+    implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.11.0")
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
