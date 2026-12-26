@@ -14,7 +14,7 @@ Enter one daily question per line. **Customize questions for a date** replaces t
 
 The last step asks about your symptom, when it began, how often it happens and how strong it feels. **Add details for your doctor** lets you include triggers, remedies and questions for the visit. Tap **Start diary** to save. **Today** contains check-ins and diary switching. **More** contains PDF export, diary management and demo tools.
 
-**Daily check-in** opens the current date within the episode. Choose a severity and tap the outcomes for doses taken or skipped. **Later** keeps a dose unlogged. Activity, food exceptions and notes are optional. Saving works offline. Use **History and earlier dates** to review or correct a day.
+The large **+** above the bottom tabs opens the current day's check-in. Choose a severity and tap the outcomes for doses taken or skipped. **Later** keeps a dose unlogged. Activity, food exceptions and notes are optional. Saving works offline. Use **History and earlier dates** to review or correct a day.
 
 Completing or archiving a diary pauses reminders and makes the entries read-only. Reopen it to resume editing. A new visit can have its own episode.
 

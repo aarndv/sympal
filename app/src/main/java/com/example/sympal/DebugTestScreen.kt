@@ -96,9 +96,41 @@ internal fun EditText.value() = text.toString().trim()
 private val scale = (1..5).map { it.toString() }
 
 class DebugTestScreen(private val host: MainActivity, private val model: SymPalViewModel,
-                      private val notifyTest: (Boolean) -> Unit) : ScrollView(host) {
+                      private val notifyTest: (Boolean) -> Unit) : LinearLayout(host) {
     private val column = Form(host)
-    init { addView(column) }
+    private val content = ScrollView(host).apply {
+        isFillViewport = true
+        addView(column)
+    }
+    private val checkInButton = TextView(host).apply {
+        text = "+"
+        textSize = 36f
+        gravity = android.view.Gravity.CENTER
+        setTextColor(android.graphics.Color.WHITE)
+        contentDescription = "Check in"
+        background = android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(0x33ffffff),
+            android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setColor(0xff14675e.toInt())
+            }, null
+        )
+        elevation = 8f * resources.displayMetrics.density
+    }
+    private val navigation = LinearLayout(host).apply {
+        orientation = HORIZONTAL
+        setPadding(8, 4, 8, 4)
+    }
+    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+    init {
+        orientation = VERTICAL
+        addView(content, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+        addView(checkInButton, LayoutParams(dp(76), dp(76)).apply {
+            gravity = android.view.Gravity.CENTER_HORIZONTAL
+            bottomMargin = dp(8)
+        })
+        addView(navigation, LayoutParams(LayoutParams.MATCH_PARENT, dp(58)))
+    }
 
     private var section = 0
     private fun button(label: String, action: () -> Unit) { column.action(label, click = action) }
@@ -108,6 +140,8 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
         column.removeAllViews()
         if (state.busy || state.diary == null) {
             column.heading(state.message)
+            checkInButton.visibility = GONE
+            navigation.visibility = GONE
             return
         }
         val d = state.diary
@@ -117,21 +151,35 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
         val post = e.mode == Mode.POST_VISIT
         val active = e.phase == Phase.ACTIVE
         val date = if (demo) e.targetVisitDate else minOf(localDate(), e.targetVisitDate)
+        checkInButton.visibility = if (active) VISIBLE else GONE
+        checkInButton.contentDescription = "Check in for $date"
+        checkInButton.setOnClickListener { checkIn(d, date, state.catalog) }
+        navigation.visibility = VISIBLE
+        navigation.removeAllViews()
+        listOf("Today", "Plan", "More").forEachIndexed { i, title ->
+            val tab = Button(host).apply {
+                text = title
+                isAllCaps = false
+                contentDescription = "$title tab"
+                setTextColor(if (i == section) android.graphics.Color.WHITE else 0xff134842.toInt())
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = dp(12).toFloat()
+                    setColor(if (i == section) 0xff14675e.toInt() else 0xffedf5f3.toInt())
+                }
+                setOnClickListener { section = i; render(model.state.value) }
+            }
+            navigation.addView(tab, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply {
+                marginStart = dp(3)
+                marginEnd = dp(3)
+            })
+        }
         column.heading("SymPal   ·   ${e.patientName}")
         column.label("${modeLabel(e)}   ·   Visit ${e.targetVisitDate}" + if (active) "" else " · ${e.phase.name.lowercase()}")
-        val tabs = LinearLayout(host)
-        column.addView(tabs)
-        listOf("Today", "Plan", "More").forEachIndexed { i, title ->
-            val cell = Form(host, false)
-            tabs.addView(cell, LinearLayout.LayoutParams(0, -2, 1f))
-            cell.action(title, i == section) { section = i; render(model.state.value) }
-        }
         if (state.message.isNotBlank() && state.message != "Ready") column.label(state.message)
         if (section == 0) {
             column.heading("Daily check-in")
             column.label("${d.days.size} of ${p.map.size} days logged   ·   ${p.readiness}% ready")
             if (post) column.label("${p.taken} of ${p.due} doses taken")
-            if (active) column.action("Check in  ·  $date", true) { checkIn(d, date, state.catalog) }
             button("History and earlier dates") {
                 val rows = d.days.associateBy { it.logDate }
                 val dates = e.dates().filter { it <= date }.reversed()
@@ -207,7 +255,7 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
                 }
             }
         }
-        scrollTo(0, 0)
+        content.scrollTo(0, 0)
     }
 
     private fun intake(current: Episode) {
