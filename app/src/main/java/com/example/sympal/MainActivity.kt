@@ -3,17 +3,18 @@ package com.example.sympal
 import android.Manifest
 import android.content.Intent
 import android.os.Bundle
-import android.widget.*
+import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import kotlinx.coroutines.launch
+import com.example.sympal.ui.SymPalApp
+import com.example.sympal.ui.theme.SympalTheme
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val model by viewModels<SymPalViewModel>()
@@ -39,16 +40,18 @@ class MainActivity : ComponentActivity() {
         requestedTime = savedInstanceState?.getString("requestedTime")
         scheduled = savedInstanceState?.getBoolean("scheduled") ?: false
         Reminders.register(this)
-        val screen = DebugTestScreen(this, model) {
-            scheduled = it
-            if (Reminders.permitted(this)) notifyTest()
-            else permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
-        setContentView(screen)
-        ViewCompat.setOnApplyWindowInsetsListener(screen) { view, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
-            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-            insets
+        setContent {
+            SympalTheme {
+                SymPalApp(
+                    model = model,
+                    onEnableReminders = ::enable,
+                    onNotifyTest = { isScheduled ->
+                        scheduled = isScheduled
+                        if (Reminders.permitted(this)) notifyTest()
+                        else permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                )
+            }
         }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -59,7 +62,6 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 model.state.collect { state ->
-                    screen.render(state)
                     state.pdf?.let {
                         model.shared()
                         startActivity(Intent.createChooser(BriefPdfGenerator.share(this@MainActivity, it), "Share brief"))

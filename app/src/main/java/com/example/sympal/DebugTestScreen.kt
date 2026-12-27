@@ -22,8 +22,8 @@ internal class Form(val host: MainActivity, padded: Boolean = true) : LinearLayo
     }
     fun heading(title: String) = addView(TextView(host).apply {
         text = title
-        textSize = 19f
-        setTextColor(0xff153c3a.toInt())
+        textSize = 18f
+        setTextColor(0xff111111.toInt())
         setTypeface(typeface, android.graphics.Typeface.BOLD)
         setPadding(0, dp(16), 0, dp(6))
     })
@@ -31,21 +31,48 @@ internal class Form(val host: MainActivity, padded: Boolean = true) : LinearLayo
         val button = Button(host).apply {
             text = title
             isAllCaps = false
-            textSize = 16f
-            minHeight = dp(48)
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-            setTextColor(if (primary) android.graphics.Color.WHITE else 0xff134842.toInt())
+            textSize = 15f
+            minHeight = dp(46)
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            setTextColor(if (primary) android.graphics.Color.WHITE else 0xff111111.toInt())
             val shape = android.graphics.drawable.GradientDrawable().apply {
-                cornerRadius = dp(12).toFloat()
-                setColor(if (primary) 0xff14675e.toInt() else 0xffedf5f3.toInt())
+                cornerRadius = dp(10).toFloat()
+                setColor(if (primary) 0xff1a1a1a.toInt() else 0xfff3f3f3.toInt())
+                if (!primary) setStroke(dp(1), 0xffd0d0d0.toInt())
             }
-            background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x2814675e), shape, null)
+            background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x22000000), shape, null)
             setOnClickListener { click() }
         }
         addView(button, LayoutParams(-1, -2).apply { setMargins(0, dp(4), 0, dp(4)) })
         return button
     }
-    fun label(text: String) = addView(TextView(host).also { it.text = text })
+    fun label(text: String) = addView(TextView(host).apply {
+        this.text = text
+        setTextColor(0xff222222.toInt())
+        setPadding(0, dp(2), 0, dp(2))
+    })
+    fun muted(text: String) = addView(TextView(host).apply {
+        this.text = text
+        textSize = 13f
+        setTextColor(0xff5f5f5f.toInt())
+        setPadding(0, dp(2), 0, dp(4))
+    })
+    fun card(block: Form.() -> Unit): Form {
+        val box = Form(host, false).apply {
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(10).toFloat()
+                setColor(0xfffafafa.toInt())
+                setStroke(dp(1), 0xffd6d6d6.toInt())
+            }
+            block()
+        }
+        addView(box, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
+            topMargin = dp(6)
+            bottomMargin = dp(6)
+        })
+        return box
+    }
     fun field(title: String, initial: String = ""): EditText {
         label(title)
         return EditText(host).apply {
@@ -123,14 +150,24 @@ private val symptomExamples = linkedMapOf(
 
 class DebugTestScreen(private val host: MainActivity, private val model: SymPalViewModel,
                       private val notifyTest: (Boolean) -> Unit) : LinearLayout(host) {
+    private val headerBar = LinearLayout(host).apply {
+        orientation = HORIZONTAL
+        gravity = android.view.Gravity.CENTER_VERTICAL
+        setBackgroundColor(android.graphics.Color.WHITE)
+        setPadding(dp(18), dp(10), dp(18), dp(10))
+    }
+    private val headerDivider = View(host).apply {
+        setBackgroundColor(0xffe5e5e5.toInt())
+    }
     private val column = Form(host)
     private val content = ScrollView(host).apply {
         isFillViewport = true
+        setBackgroundColor(android.graphics.Color.WHITE)
         addView(column)
     }
     private val checkInButton = TextView(host).apply {
         text = "+ Check in"
-        textSize = 17f
+        textSize = 16f
         setTypeface(typeface, android.graphics.Typeface.BOLD)
         gravity = android.view.Gravity.CENTER
         setTextColor(android.graphics.Color.WHITE)
@@ -139,24 +176,33 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
         background = android.graphics.drawable.RippleDrawable(
             android.content.res.ColorStateList.valueOf(0x33ffffff),
             android.graphics.drawable.GradientDrawable().apply {
-                cornerRadius = dp(28).toFloat()
-                setColor(0xff14675e.toInt())
+                cornerRadius = dp(26).toFloat()
+                setColor(0xff1a1a1a.toInt())
             }, null
         )
-        elevation = 8f * resources.displayMetrics.density
+        elevation = 4f * resources.displayMetrics.density
+    }
+    private val navDivider = View(host).apply {
+        setBackgroundColor(0xffe5e5e5.toInt())
     }
     private val navigation = LinearLayout(host).apply {
         orientation = HORIZONTAL
-        setPadding(8, 4, 8, 4)
+        setBackgroundColor(android.graphics.Color.WHITE)
+        setPadding(dp(8), dp(6), dp(8), dp(6))
     }
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
     init {
         orientation = VERTICAL
+        setBackgroundColor(android.graphics.Color.WHITE)
+        addView(headerBar, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        addView(headerDivider, LayoutParams(LayoutParams.MATCH_PARENT, dp(1)))
         addView(content, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
-        addView(checkInButton, LayoutParams(LayoutParams.WRAP_CONTENT, dp(52)).apply {
+        addView(checkInButton, LayoutParams(LayoutParams.WRAP_CONTENT, dp(48)).apply {
             gravity = android.view.Gravity.CENTER_HORIZONTAL
+            topMargin = dp(4)
             bottomMargin = dp(8)
         })
+        addView(navDivider, LayoutParams(LayoutParams.MATCH_PARENT, dp(1)))
         addView(navigation, LayoutParams(LayoutParams.MATCH_PARENT, dp(58)))
     }
 
@@ -180,28 +226,122 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
         Status.LOGGED_EXCEPTION -> "Exception"
         Status.DONE -> "Done"
     }
-    private fun careReminder(title: String, detail: String, food: Boolean) {
-        val card = TextView(host).apply {
-            text = "$title\n$detail"
-            textSize = 16f
-            setTextColor(0xff24342f.toInt())
-            setPadding(dp(16), dp(12), dp(16), dp(12))
+    private fun careReminder(title: String, detail: String) {
+        column.card {
+            addView(TextView(host).apply {
+                text = title
+                textSize = 13f
+                setTextColor(0xff5f5f5f.toInt())
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+            })
+            addView(TextView(host).apply {
+                text = detail
+                textSize = 15f
+                setTextColor(0xff111111.toInt())
+                setPadding(0, dp(3), 0, 0)
+            })
+        }
+    }
+
+    private fun openDiaryChooser(state: TestState, current: Episode) {
+        val items = listOf("+ Start a new diary") + state.episodes.map {
+            "${it.patientName} · ${modeLabel(it)} · ${it.createdAt} · ${it.phase.name.lowercase()}"
+        }
+        AlertDialog.Builder(host).setTitle("Diaries").setItems(items.toTypedArray()) { _, i ->
+            if (i == 0) intake(current)
+            else {
+                section = 0
+                model.open(state.episodes[i - 1].id)
+            }
+        }.show()
+    }
+
+    private fun readinessBar(percent: Int): View {
+        val track = FrameLayout(host).apply {
             background = android.graphics.drawable.GradientDrawable().apply {
-                cornerRadius = dp(12).toFloat()
-                setColor(if (food) 0xfffff1d9.toInt() else 0xffe7f3ef.toInt())
+                cornerRadius = dp(4).toFloat()
+                setColor(0xffe5e5e5.toInt())
             }
         }
-        column.addView(card, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
-            topMargin = dp(6)
-            bottomMargin = dp(6)
-        })
+        val fill = View(host).apply {
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(4).toFloat()
+                setColor(0xff1a1a1a.toInt())
+            }
+        }
+        val row = LinearLayout(host).apply {
+            orientation = HORIZONTAL
+            val clamped = percent.coerceIn(0, 100)
+            if (clamped > 0) addView(fill, LayoutParams(0, LayoutParams.MATCH_PARENT, clamped.toFloat()))
+            if (clamped < 100) addView(View(host), LayoutParams(0, LayoutParams.MATCH_PARENT, (100 - clamped).toFloat()))
+        }
+        track.addView(row, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        return track
+    }
+
+    private fun treatmentMapGrid(d: Diary, p: Progress, date: String, active: Boolean) {
+        val rowsByDate = d.days.associateBy { it.logDate }
+        val allDates = d.episode.dates()
+        val visibleDates = if (allDates.size <= 20) allDates else allDates.takeLast(20)
+        column.card {
+            addView(TextView(host).apply {
+                text = "Treatment map"
+                textSize = 15f
+                setTextColor(0xff111111.toInt())
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+            })
+            muted("■ Complete   ◧ Partial   □ Unlogged   ·   Tap a day to log or review")
+            visibleDates.chunked(5).forEach { week ->
+                val row = LinearLayout(host).apply { orientation = HORIZONTAL }
+                for (col in 0 until 5) {
+                    val day = week.getOrNull(col)
+                    if (day == null) {
+                        row.addView(View(host), LayoutParams(0, dp(52), 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
+                        continue
+                    }
+                    val status = p.map[day] ?: DayStatus.UNLOGGED
+                    val log = rowsByDate[day]
+                    val isFuture = day > date
+                    val isToday = day == date
+                    val cell = TextView(host).apply {
+                        text = "${day.takeLast(5)}\n${if (log != null) "${log.symptomSeverity}/5" else "—"}"
+                        textSize = 12f
+                        gravity = android.view.Gravity.CENTER
+                        val (bg, stroke, fg) = when {
+                            isFuture -> Triple(0xfffafafa.toInt(), 0xffe8e8e8.toInt(), 0xffb0b0b0.toInt())
+                            status == DayStatus.COMPLETE -> Triple(0xff1a1a1a.toInt(), 0xff1a1a1a.toInt(), android.graphics.Color.WHITE)
+                            status == DayStatus.PARTIAL_OR_SKIPPED_WITH_REASON -> Triple(0xffdcdcdc.toInt(), 0xff444444.toInt(), 0xff111111.toInt())
+                            else -> Triple(android.graphics.Color.WHITE, 0xffcccccc.toInt(), 0xff555555.toInt())
+                        }
+                        setTextColor(fg)
+                        if (isToday) setTypeface(typeface, android.graphics.Typeface.BOLD)
+                        background = android.graphics.drawable.GradientDrawable().apply {
+                            cornerRadius = dp(8).toFloat()
+                            setColor(bg)
+                            setStroke(dp(if (isToday) 2 else 1), if (isToday) 0xff111111.toInt() else stroke)
+                        }
+                        if (!isFuture) {
+                            setOnClickListener {
+                                if (active) checkIn(d, day) else details(d, log)
+                            }
+                        }
+                    }
+                    row.addView(cell, LayoutParams(0, dp(52), 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
+                }
+                addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+            }
+        }
     }
 
     fun render(state: TestState) {
+        headerBar.removeAllViews()
         column.removeAllViews()
         if (state.busy || state.diary == null) {
+            headerBar.visibility = GONE
+            headerDivider.visibility = GONE
             column.heading(state.message)
             checkInButton.visibility = GONE
+            navDivider.visibility = GONE
             navigation.visibility = GONE
             return
         }
@@ -212,20 +352,58 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
         val post = e.mode == Mode.POST_VISIT
         val active = e.phase == Phase.ACTIVE
         val date = if (demo) e.targetVisitDate else minOf(localDate(), e.targetVisitDate)
+
+        // Compact monochrome top bar with diary switcher
+        headerBar.visibility = VISIBLE
+        headerDivider.visibility = VISIBLE
+        val titleStack = LinearLayout(host).apply { orientation = VERTICAL }
+        titleStack.addView(TextView(host).apply {
+            text = "SymPal · ${e.patientName}"
+            textSize = 18f
+            setTextColor(0xff111111.toInt())
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+        })
+        val simulatedTag = if (demoDayOffsetDays > 0) " · Sim $date (+${demoDayOffsetDays}d)" else ""
+        titleStack.addView(TextView(host).apply {
+            text = "${modeLabel(e)} · Visit ${e.targetVisitDate}" +
+                (if (active) "" else " · ${e.phase.name.lowercase()}") + simulatedTag
+            textSize = 13f
+            setTextColor(0xff5f5f5f.toInt())
+        })
+        headerBar.addView(titleStack, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        headerBar.addView(Button(host).apply {
+            text = "Diaries"
+            isAllCaps = false
+            textSize = 13f
+            minHeight = dp(38)
+            minimumWidth = 0
+            setPadding(dp(12), dp(6), dp(12), dp(6))
+            setTextColor(0xff111111.toInt())
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(8).toFloat()
+                setColor(0xfff3f3f3.toInt())
+                setStroke(dp(1), 0xffd0d0d0.toInt())
+            }
+            setOnClickListener { openDiaryChooser(state, e) }
+        }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(38)))
+
         checkInButton.visibility = if (active && section <= 1) VISIBLE else GONE
         checkInButton.contentDescription = "Check in for $date"
         checkInButton.setOnClickListener { checkIn(d, date) }
+        navDivider.visibility = VISIBLE
         navigation.visibility = VISIBLE
         navigation.removeAllViews()
         listOf("Today", "Plan", "Brief", "More").forEachIndexed { i, title ->
             val tab = Button(host).apply {
                 text = title
                 isAllCaps = false
+                textSize = 14f
                 contentDescription = "$title tab"
-                setTextColor(if (i == section) android.graphics.Color.WHITE else 0xff134842.toInt())
+                setTextColor(if (i == section) android.graphics.Color.WHITE else 0xff333333.toInt())
                 background = android.graphics.drawable.GradientDrawable().apply {
-                    cornerRadius = dp(12).toFloat()
-                    setColor(if (i == section) 0xff14675e.toInt() else 0xffedf5f3.toInt())
+                    cornerRadius = dp(8).toFloat()
+                    setColor(if (i == section) 0xff1a1a1a.toInt() else 0xfff3f3f3.toInt())
+                    if (i != section) setStroke(dp(1), 0xffdcdcdc.toInt())
                 }
                 setOnClickListener { section = i; render(model.state.value) }
             }
@@ -234,24 +412,65 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
                 marginEnd = dp(3)
             })
         }
-        column.heading("SymPal   ·   ${e.patientName}")
-        val simulatedTag = if (demoDayOffsetDays > 0) " · Simulated $date (+${demoDayOffsetDays}d)" else ""
-        column.label("${modeLabel(e)}   ·   Visit ${e.targetVisitDate}" +
-            (if (active) "" else " · ${e.phase.name.lowercase()}") + simulatedTag)
-        if (state.message.isNotBlank() && state.message != "Ready") column.label(state.message)
+
+        if (state.message.isNotBlank() && state.message != "Ready") {
+            column.muted(state.message)
+        }
+
         if (section == 0) {
-            column.heading("Daily check-in")
-            column.label("${d.days.size} of ${p.map.size} days logged   ·   ${p.readiness}% follow-up readiness")
-            if (post) column.label("${p.taken} of ${p.due} doses taken")
-            if (active && post && date == e.createdAt) {
-                val todayLog = d.days.find { it.logDate == date }
-                val hasMedsToday = d.directives.any { it.category == Category.MEDICATION && it.applies(date) }
-                val loggedMeds = d.entries.count { it.dailyLogId == todayLog?.id && it.status != Status.UNLOGGED }
-                if (todayLog != null && hasMedsToday && loggedMeds == 0 &&
-                    todayLog.responses.isEmpty() && todayLog.anomalyNote.isNullOrBlank()) {
-                    column.label("Baseline logged · tap + Check in to record today's doses.")
+            // Follow-up readiness card
+            column.card {
+                val topRow = LinearLayout(host).apply { orientation = HORIZONTAL }
+                topRow.addView(TextView(host).apply {
+                    text = "Follow-up readiness"
+                    textSize = 15f
+                    setTextColor(0xff111111.toInt())
+                    setTypeface(typeface, android.graphics.Typeface.BOLD)
+                }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+                topRow.addView(TextView(host).apply {
+                    text = "${p.readiness}%"
+                    textSize = 15f
+                    setTextColor(0xff111111.toInt())
+                    setTypeface(typeface, android.graphics.Typeface.BOLD)
+                })
+                addView(topRow, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+                addView(readinessBar(p.readiness), LayoutParams(LayoutParams.MATCH_PARENT, dp(8)).apply {
+                    topMargin = dp(8)
+                    bottomMargin = dp(8)
+                })
+                val summary = buildString {
+                    append("${d.days.size} of ${p.map.size} days logged")
+                    if (post) append("   ·   ${p.taken} of ${p.due} doses taken")
+                }
+                muted(summary)
+                if (active && post && date == e.createdAt) {
+                    val todayLog = d.days.find { it.logDate == date }
+                    val hasMedsToday = d.directives.any { it.category == Category.MEDICATION && it.applies(date) }
+                    val loggedMeds = d.entries.count { it.dailyLogId == todayLog?.id && it.status != Status.UNLOGGED }
+                    if (todayLog != null && hasMedsToday && loggedMeds == 0 &&
+                        todayLog.responses.isEmpty() && todayLog.anomalyNote.isNullOrBlank()) {
+                        label("Baseline logged · tap + Check in to record today's doses.")
+                    }
                 }
             }
+
+            // Interactive bounded Treatment Map grid
+            treatmentMapGrid(d, p, date, active)
+            if (e.dates().size > 20) {
+                button("All dates & history") {
+                    val rows = d.days.associateBy { it.logDate }
+                    val dates = e.dates().filter { it <= date }.reversed()
+                    val labels = dates.map { day ->
+                        val log = rows[day]
+                        "$day · " + if (log == null) "Unlogged" else "${log.symptomSeverity}/5 · ${dayStatusLabel(p.map[day])}"
+                    }
+                    AlertDialog.Builder(host).setTitle("History").setItems(labels.toTypedArray()) { _, i ->
+                        if (active) checkIn(d, dates[i]) else details(d, rows[dates[i]])
+                    }.show()
+                }
+            }
+
+            // Post-visit daily care reminders & alert control
             if (post) {
                 val guidance = d.directives.filter { it.applies(date) &&
                     it.category in listOf(Category.FOOD_RESTRICTION, Category.EXERCISE) }
@@ -262,10 +481,10 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
                             val examples = state.catalog[directive.foodCatalogKey].orEmpty()
                             val reminder = if (examples.isEmpty()) directive.label
                                 else "${directive.label}\nExamples · ${examples.joinToString(", ")}"
-                            careReminder("Food reminder", reminder, food = true)
+                            careReminder("Food reminder", reminder)
                         }
                         Category.EXERCISE -> {
-                            careReminder("Planned activity", directive.label, food = false)
+                            careReminder("Planned activity", directive.label)
                         }
                         else -> Unit
                     }
@@ -279,86 +498,88 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
                     }, time.take(2).toInt(), time.takeLast(2).toInt(), false).show()
                 }
             }
-            button("History and earlier dates") {
-                val rows = d.days.associateBy { it.logDate }
-                val dates = e.dates().filter { it <= date }.reversed()
-                val labels = dates.map { day ->
-                    val log = rows[day]
-                    "$day · " + if (log == null) "Unlogged" else "${log.symptomSeverity}/5 · ${dayStatusLabel(p.map[day])}"
-                }
-                AlertDialog.Builder(host).setTitle("History").setItems(labels.toTypedArray()) { _, i ->
-                    if (active) checkIn(d, dates[i]) else details(d, rows[dates[i]])
-                }.show()
-            }
-            column.heading("Diaries")
-            button("Start a new diary") { intake(e) }
-            button("Switch diary or review archive") {
-                val labels = state.episodes.map { "${it.patientName} · ${modeLabel(it)} · ${it.createdAt} · ${it.phase.name.lowercase()}" }
-                AlertDialog.Builder(host).setItems(labels.toTypedArray()) { _, i -> section = 0; model.open(state.episodes[i].id) }.show()
-            }
         } else if (section == 1) {
-            column.heading("Care and daily questions")
-            if (active) button("Tailor daily questions") {
-                d.symptoms.firstOrNull()?.let { profile ->
-                    tailorDailyQuestions(QuestionContext(profile.symptomName, profile.typicalFrequency,
-                        profile.knownTriggers, profile.remediesTried, e.visitQuestions, e.prompts)) { lines ->
-                        model.updatePlan(CarePlan(e.instructions, lines, e.questionOverrides, d.directives))
+            if (post) {
+                column.heading("Care plan")
+                column.card {
+                    if (e.instructions.isNotBlank()) label(e.instructions)
+                    if (d.directives.isEmpty()) muted("No medications or daily reminders added yet.")
+                    d.directives.sortedBy { it.scheduleTime }.forEach {
+                        label("• ${it.label} ${it.scheduleTime}  ·  ${it.startsOn.ifEmpty { e.createdAt }} to ${it.endsOn.ifEmpty { e.targetVisitDate }}")
                     }
                 }
-            }
-            if (active && !post) {
-                column.action("Edit daily questions", true) {
-                    confirmQuestionEdit(host) {
+                if (active) {
+                    column.action("Edit care and questions", true) {
+                        val editor = PlanEditor(host, model, { e }, d)
+                        editor.form.show("Your care plan") { model.updatePlan(editor.value()) }
+                    }
+                    if (!demo) button("Reminders · ${e.reminderTime ?: "off"}") {
                         with(Form(host)) {
-                            val input = field("Every day · one question per line", e.prompts)
-                            show("Daily questions") { model.updatePlan(CarePlan(questions = input.value())) }
-                        }
-                    }
-                }
-                if (!demo) button("Continue after your visit") {
-                    val fmt = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
-                    val minIso = maxOf(e.createdAt, d.days.lastOrNull()?.logDate ?: e.createdAt)
-                    val initialIso = maxOf(localDate(), e.targetVisitDate, minIso)
-                    val (y, m, day) = initialIso.split("-").map(String::toInt)
-                    DatePickerDialog(host, { _, year, month, dayOfMonth ->
-                        val nextVisit = String.format(java.util.Locale.US, "%04d-%02d-%02d", year, month + 1, dayOfMonth)
-                        val upgraded = e.copy(mode = Mode.POST_VISIT, targetVisitDate = nextVisit)
-                        val editor = PlanEditor(host, model, { upgraded }, d.copy(episode = upgraded))
-                        editor.form.show("After-visit care plan") {
-                            model.transitionToPostVisit(nextVisit, editor.value())
-                        }
-                    }, y, m - 1, day).apply {
-                        datePicker.minDate = fmt.parse(minIso)!!.time
-                        setTitle("Next follow-up visit date")
-                    }.show()
-                }
-            }
-            if (active && post) {
-                column.action("Edit care and questions", true) {
-                    val editor = PlanEditor(host, model, { e }, d)
-                    editor.form.show("Your care plan") { model.updatePlan(editor.value()) }
-                }
-                if (!demo) button("Reminders · ${e.reminderTime ?: "off"}") {
-                    with(Form(host)) {
-                        val time = field("Daily check-in time (HH:mm). Clear to turn off all reminders.", e.reminderTime ?: "19:00")
-                        label("Includes medication reminders at each saved dose time.")
-                        show("Reminders") {
-                            require(time.value().isEmpty() || validTime(time.value())) { "Use HH:mm." }
-                            if (time.value().isEmpty()) model.reminders(null) else host.enable(time.value())
+                            val time = field("Daily check-in time (HH:mm). Clear to turn off all reminders.", e.reminderTime ?: "19:00")
+                            label("Includes medication reminders at each saved dose time.")
+                            show("Reminders") {
+                                require(time.value().isEmpty() || validTime(time.value())) { "Use HH:mm." }
+                                if (time.value().isEmpty()) model.reminders(null) else host.enable(time.value())
+                            }
                         }
                     }
                 }
             }
-            if (e.instructions.isNotBlank()) column.label(e.instructions)
-            d.directives.sortedBy { it.scheduleTime }.forEach { column.label("• ${it.label} ${it.scheduleTime}  ·  ${it.startsOn.ifEmpty { e.createdAt }} to ${it.endsOn.ifEmpty { e.targetVisitDate }}") }
-            e.questionsOn(date).forEach { column.label("• $it") }
-            column.heading("Symptoms")
-            d.symptoms.forEach {
-                column.label("${it.symptomName} since ${it.onsetDate} · ${it.typicalFrequency}")
-                if (it.knownTriggers.isNotBlank()) column.label("Triggers · ${it.knownTriggers}")
-                if (it.remediesTried.isNotBlank()) column.label("Tried · ${it.remediesTried}")
+
+            column.heading("Daily check-in questions")
+            column.card {
+                val activeQs = e.questionsOn(date)
+                if (activeQs.isEmpty()) muted("No daily questions set.")
+                activeQs.forEach { label("• $it") }
             }
-            if (e.visitQuestions.isNotBlank()) column.label("Visit questions · ${e.visitQuestions}")
+            if (active) {
+                button("Tailor daily questions") {
+                    d.symptoms.firstOrNull()?.let { profile ->
+                        tailorDailyQuestions(QuestionContext(profile.symptomName, profile.typicalFrequency,
+                            profile.knownTriggers, profile.remediesTried, e.visitQuestions, e.prompts)) { lines ->
+                            model.updatePlan(CarePlan(e.instructions, lines, e.questionOverrides, d.directives))
+                        }
+                    }
+                }
+                if (!post) {
+                    column.action("Edit daily questions", true) {
+                        confirmQuestionEdit(host) {
+                            with(Form(host)) {
+                                val input = field("Every day · one question per line", e.prompts)
+                                show("Daily questions") { model.updatePlan(CarePlan(questions = input.value())) }
+                            }
+                        }
+                    }
+                    if (!demo) button("Continue after your visit") {
+                        val fmt = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+                        val minIso = maxOf(e.createdAt, d.days.lastOrNull()?.logDate ?: e.createdAt)
+                        val initialIso = maxOf(localDate(), e.targetVisitDate, minIso)
+                        val (y, m, day) = initialIso.split("-").map(String::toInt)
+                        DatePickerDialog(host, { _, year, month, dayOfMonth ->
+                            val nextVisit = String.format(java.util.Locale.US, "%04d-%02d-%02d", year, month + 1, dayOfMonth)
+                            val upgraded = e.copy(mode = Mode.POST_VISIT, targetVisitDate = nextVisit)
+                            val editor = PlanEditor(host, model, { upgraded }, d.copy(episode = upgraded))
+                            editor.form.show("After-visit care plan") {
+                                model.transitionToPostVisit(nextVisit, editor.value())
+                            }
+                        }, y, m - 1, day).apply {
+                            datePicker.minDate = fmt.parse(minIso)!!.time
+                            setTitle("Next follow-up visit date")
+                        }.show()
+                    }
+                }
+            }
+
+            column.heading("Symptom profile & visit questions")
+            column.card {
+                d.symptoms.forEach {
+                    label("${it.symptomName} since ${it.onsetDate} · ${it.typicalFrequency}")
+                    if (it.knownTriggers.isNotBlank()) muted("Triggers · ${it.knownTriggers}")
+                    if (it.remediesTried.isNotBlank()) muted("Tried · ${it.remediesTried}")
+                }
+                if (e.visitQuestions.isNotBlank()) label("Visit questions · ${e.visitQuestions}")
+                else muted("No questions for your visit added yet.")
+            }
             if (active && !demo) button("Edit symptom details & visit questions") {
                 val profile = d.symptoms.firstOrNull()
                 with(Form(host)) {
@@ -372,15 +593,34 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
             }
         } else if (section == 2) {
             column.heading("Visit brief")
-            column.label("One-page A4 clinician brief for ${e.targetVisitDate}")
-            column.label("${d.days.size} of ${p.map.size} days logged   ·   ${p.readiness}% follow-up readiness")
-            if (post) column.label("${p.taken} of ${p.due} doses taken")
+            column.card {
+                addView(TextView(host).apply {
+                    text = "Patient-Reported Regimen and Logs"
+                    textSize = 15f
+                    setTextColor(0xff111111.toInt())
+                    setTypeface(typeface, android.graphics.Typeface.BOLD)
+                })
+                muted("${e.patientName} · ${modeLabel(e)} · ${e.createdAt} to ${e.closedAt ?: e.targetVisitDate}")
+                label("Check-ins · ${d.days.size} of ${p.map.size} days logged")
+                label("Follow-up readiness · ${p.readiness}%")
+                if (post) {
+                    val adherenceText = p.adherence?.let { "$it% (${p.taken} of ${p.due} doses)" } ?: "No doses due yet"
+                    label("Medication adherence · $adherenceText")
+                }
+                d.days.lastOrNull()?.let { latest ->
+                    label("Latest check-in · ${latest.logDate} (${latest.symptomSeverity}/5 · ${deltaLabel(latest.symptomDelta)})")
+                }
+                if (e.visitQuestions.isNotBlank()) muted("Visit questions · ${e.visitQuestions}")
+            }
             column.action("Generate & share PDF", true) { model.export(false) }
             button("Share PDF with AI summary") {
                 AlertDialog.Builder(host).setMessage("Use artificial intelligence to draft a short summary from your totals and dated notes?")
                     .setPositiveButton("Use AI") { _, _ -> model.export(true) }.setNegativeButton("Cancel", null).show()
             }
         } else {
+            column.heading("Diaries")
+            button("Start a new diary") { intake(e) }
+            button("Switch diary or review archive") { openDiaryChooser(state, e) }
             column.heading(if (demo) "Demo tools" else "Manage diary")
             if (!demo) {
                 if (active) button("Complete diary") { model.phase(Phase.COMPLETED) }
@@ -392,6 +632,7 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
                 button("Test Notification Now") { notifyTest(false) }
                 button("Schedule medication test in 1 minute") { notifyTest(true) }
             }
+            column.heading("Testing & AI")
             button("Simulate next day (+1 day)") { model.simulateNextDay() }
             if (demoDayOffsetDays > 0) {
                 button("Reset simulated date (today)") { model.resetSimulatedDate() }
@@ -419,7 +660,7 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
                 text = message
                 textSize = 20f
                 gravity = android.view.Gravity.CENTER
-                setTextColor(0xff153c3a.toInt())
+                setTextColor(0xff111111.toInt())
             }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
                 topMargin = dp(24)
                 marginStart = dp(24)
