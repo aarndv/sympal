@@ -7,8 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -22,7 +21,9 @@ import com.example.sympal.Progress
 import com.example.sympal.dates
 import com.example.sympal.ui.theme.*
 import com.kizitonwose.calendar.compose.HorizontalCalendar
+import com.kizitonwose.calendar.compose.WeekCalendar
 import com.kizitonwose.calendar.compose.rememberCalendarState
+import com.kizitonwose.calendar.compose.weekcalendar.rememberWeekCalendarState
 import com.kizitonwose.calendar.core.DayPosition
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -42,20 +43,27 @@ fun TreatmentMapCalendarCard(
     val startDate = remember(diary.episode) { LocalDate.parse(diary.episode.createdAt) }
     val endDate = remember(diary.episode) { LocalDate.parse(diary.episode.closedAt ?: diary.episode.targetVisitDate) }
     val currentDate = remember(currentDateIso) { LocalDate.parse(currentDateIso) }
-    val startMonth = remember(startDate) { YearMonth.from(startDate) }
-    val endMonth = remember(endDate) { YearMonth.from(endDate) }
-    val initialMonth = remember(currentDate, startMonth, endMonth) {
-        val m = YearMonth.from(currentDate)
+    val clampedCurrent = remember(currentDate, startDate, endDate) {
         when {
-            m < startMonth -> startMonth
-            m > endMonth -> endMonth
-            else -> m
+            currentDate.isBefore(startDate) -> startDate
+            currentDate.isAfter(endDate) -> endDate
+            else -> currentDate
         }
     }
-    val calendarState = rememberCalendarState(
+    var expandedMonth by remember { mutableStateOf(false) }
+
+    val weekState = rememberWeekCalendarState(
+        startDate = startDate,
+        endDate = endDate,
+        firstVisibleWeekDate = clampedCurrent,
+        firstDayOfWeek = DayOfWeek.SUNDAY
+    )
+    val startMonth = remember(startDate) { YearMonth.from(startDate) }
+    val endMonth = remember(endDate) { YearMonth.from(endDate) }
+    val monthState = rememberCalendarState(
         startMonth = startMonth,
         endMonth = endMonth,
-        firstVisibleMonth = initialMonth,
+        firstVisibleMonth = YearMonth.from(clampedCurrent),
         firstDayOfWeek = DayOfWeek.SUNDAY
     )
     val daysOfWeek = remember {
@@ -66,42 +74,44 @@ fun TreatmentMapCalendarCard(
     }
 
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Treatment map",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    val monthLabel = if (expandedMonth) monthState.firstVisibleMonth.yearMonth
+                        else YearMonth.from(weekState.firstVisibleWeek.days.first().date)
+                    Text(
+                        text = monthLabel.month.getDisplayName(TextStyle.SHORT, Locale.US) + " ${monthLabel.year}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 Text(
-                    text = "Treatment map",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold
-                )
-                val visibleMonth = calendarState.firstVisibleMonth.yearMonth
-                Text(
-                    text = "${visibleMonth.month.getDisplayName(TextStyle.FULL, Locale.US)} ${visibleMonth.year}",
+                    text = if (expandedMonth) "Compact" else "Full month",
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    fontWeight = FontWeight.SemiBold,
+                    color = SymPalOcean,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { expandedMonth = !expandedMonth }
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
                 )
-            }
-
-            // Legend with subtle non-judgmental status dots
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                StatusLegendItem(SymPalTeal, "Complete")
-                StatusLegendItem(SymPalAmber, "Partial / skipped")
-                StatusLegendItem(SymPalUnlogged, "Unlogged")
             }
 
             // Weekday header
@@ -117,90 +127,118 @@ fun TreatmentMapCalendarCard(
                 }
             }
 
-            HorizontalCalendar(
-                state = calendarState,
-                dayContent = { day ->
-                    val iso = day.date.toString()
-                    val inMonth = day.position == DayPosition.MonthDate
-                    val inEpisode = inMonth && iso in episodeDates
-                    val isFuture = day.date.isAfter(currentDate)
-                    val isToday = day.date == currentDate && inEpisode
-                    val status = progress.map[iso]
-                    val dotColor = when {
-                        !inEpisode || isFuture -> null
-                        status == DayStatus.COMPLETE -> SymPalTeal
-                        status == DayStatus.PARTIAL_OR_SKIPPED_WITH_REASON -> SymPalAmber
-                        else -> SymPalUnlogged
+            if (expandedMonth) {
+                HorizontalCalendar(
+                    state = monthState,
+                    dayContent = { day ->
+                        DayCell(
+                            date = day.date,
+                            inMonth = day.position == DayPosition.MonthDate,
+                            episodeDates = episodeDates,
+                            currentDate = currentDate,
+                            progress = progress,
+                            onDayClick = onDayClick
+                        )
                     }
-                    val textColor = when {
-                        !inMonth -> Color.Transparent
-                        !inEpisode -> SymPalUnlogged.copy(alpha = 0.55f)
-                        isFuture -> SymPalMuted.copy(alpha = 0.5f)
-                        isToday -> SymPalTealDeep
-                        else -> SymPalInk
+                )
+            } else {
+                WeekCalendar(
+                    state = weekState,
+                    dayContent = { day ->
+                        DayCell(
+                            date = day.date,
+                            inMonth = true,
+                            episodeDates = episodeDates,
+                            currentDate = currentDate,
+                            progress = progress,
+                            onDayClick = onDayClick
+                        )
                     }
+                )
+            }
 
-                    Box(
-                        modifier = Modifier
-                            .aspectRatio(1f)
-                            .padding(2.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (isToday) SymPalTealSoft else Color.Transparent)
-                            .then(
-                                if (inEpisode && !isFuture) {
-                                    Modifier.clickable { onDayClick(iso) }
-                                } else Modifier
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Text(
-                                text = day.date.dayOfMonth.toString(),
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = if (isToday) FontWeight.Bold else if (inEpisode) FontWeight.Medium else FontWeight.Normal,
-                                color = textColor
-                            )
-                            Spacer(Modifier.height(3.dp))
-                            if (dotColor != null) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(6.dp)
-                                        .clip(CircleShape)
-                                        .background(dotColor)
-                                )
-                            } else {
-                                Spacer(Modifier.height(6.dp))
-                            }
-                        }
-                    }
+            // Compact dot legend
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    StatusLegendItem(SymPalTeal, "Complete")
+                    StatusLegendItem(SymPalAmber, "Partial")
+                    StatusLegendItem(SymPalUnlogged, "Unlogged")
                 }
-            )
+                Text(
+                    text = if (active) "Tap a day" else "Tap to view",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
 
+@Composable
+private fun DayCell(
+    date: LocalDate,
+    inMonth: Boolean,
+    episodeDates: Set<String>,
+    currentDate: LocalDate,
+    progress: Progress,
+    onDayClick: (String) -> Unit
+) {
+    val iso = date.toString()
+    val inEpisode = inMonth && iso in episodeDates
+    val isFuture = date.isAfter(currentDate)
+    val isToday = date == currentDate && inEpisode
+    val status = progress.map[iso]
+    val dotColor = when {
+        !inEpisode || isFuture -> null
+        status == DayStatus.COMPLETE -> SymPalTeal
+        status == DayStatus.PARTIAL_OR_SKIPPED_WITH_REASON -> SymPalAmber
+        else -> SymPalUnlogged
+    }
+    val textColor = when {
+        !inMonth -> Color.Transparent
+        !inEpisode -> SymPalUnlogged.copy(alpha = 0.5f)
+        isFuture -> SymPalMuted.copy(alpha = 0.5f)
+        isToday -> SymPalOcean
+        else -> SymPalInk
+    }
+
+    Box(
+        modifier = Modifier
+            .height(42.dp)
+            .fillMaxWidth()
+            .padding(horizontal = 2.dp, vertical = 1.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (isToday) SymPalAqua else Color.Transparent)
+            .then(
+                if (inEpisode && !isFuture) Modifier.clickable { onDayClick(iso) } else Modifier
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Text(
-                text = if (active) "Tap any past or current day to log or update." else "Tap any logged day to review details.",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                text = date.dayOfMonth.toString(),
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = if (isToday) FontWeight.Bold else if (inEpisode) FontWeight.Medium else FontWeight.Normal,
+                color = textColor
             )
+            Spacer(Modifier.height(2.dp))
+            if (dotColor != null) {
+                Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(dotColor))
+            } else {
+                Spacer(Modifier.height(6.dp))
+            }
         }
     }
 }
 
 @Composable
 private fun StatusLegendItem(color: Color, label: String) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        Box(
-            modifier = Modifier
-                .size(7.dp)
-                .clip(CircleShape)
-                .background(color)
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(color))
+        Text(text = label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

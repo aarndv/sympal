@@ -1,8 +1,11 @@
 package com.example.sympal.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Medication
@@ -10,9 +13,12 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.sympal.*
+import com.example.sympal.ui.theme.*
 
 internal const val NEW_SYMPTOM_KEY = "New symptom today"
 
@@ -116,39 +122,78 @@ fun CheckInSheet(
                 TextButton(onClick = onDismiss) { Text("Close") }
             }
 
-            // Severity section (thumb-friendly tap chips)
+            // Severity section (tactile tonal 1–5 selector)
+            val severityLabels = listOf("", "Mild", "Noticeable", "Moderate", "Strong", "Severe")
             Surface(
-                shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                shape = RoundedCornerShape(20.dp),
+                color = SymPalCloud,
+                border = BorderStroke(1.dp, SymPalBorder)
             ) {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text(
-                        text = diary.symptoms.firstOrNull()?.symptomName ?: "Symptom severity",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = diary.symptoms.firstOrNull()?.symptomName ?: "Symptom severity",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        if (severity in 1..5) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = SymPalAqua
+                            ) {
+                                Text(
+                                    text = "$severity · ${severityLabels[severity]}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = SymPalOcean,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         (1..5).forEach { level ->
                             val selected = severity == level
-                            FilterChip(
-                                selected = selected,
-                                onClick = { severity = level; errorText = null },
-                                label = {
+                            val selectedBg = when (level) {
+                                1 -> SymPalMint
+                                2 -> SymPalAqua
+                                3 -> SymPalTeal.copy(alpha = 0.25f)
+                                4 -> SymPalTeal
+                                else -> SymPalOcean
+                            }
+                            val selectedFg = if (level >= 4) Color.White else SymPalOcean
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (selected) selectedBg else SymPalCard,
+                                border = BorderStroke(
+                                    if (selected) 2.dp else 1.dp,
+                                    if (selected) SymPalOcean else SymPalBorder
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(50.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable { severity = level; errorText = null }
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
                                     Text(
                                         text = "$level",
-                                        modifier = Modifier.fillMaxWidth(),
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (selected) selectedFg else SymPalInk
                                     )
-                                },
-                                modifier = Modifier.weight(1f).height(46.dp)
-                            )
+                                }
+                            }
                         }
                     }
                     Row(
@@ -164,8 +209,12 @@ fun CheckInSheet(
             // Post-visit medications
             if (meds.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Icon(Icons.Rounded.Medication, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Surface(shape = RoundedCornerShape(10.dp), color = SymPalAqua, modifier = Modifier.size(32.dp)) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Rounded.Medication, contentDescription = null, tint = SymPalOcean, modifier = Modifier.size(18.dp))
+                            }
+                        }
                         Text(
                             text = "Medications",
                             style = MaterialTheme.typography.titleSmall,
@@ -188,34 +237,67 @@ fun CheckInSheet(
                         val status = medStatuses[med.id] ?: Status.UNLOGGED
                         val reason = medReasons[med.id].orEmpty()
                         Surface(
-                            shape = MaterialTheme.shapes.medium,
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                            shape = RoundedCornerShape(18.dp),
+                            color = SymPalCard,
+                            border = BorderStroke(1.dp, SymPalBorder)
                         ) {
                             Column(
-                                modifier = Modifier.fillMaxWidth().padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Text(
-                                    text = "${med.label} · ${med.scheduleTime}",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Medium
-                                )
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    listOf(
-                                        Status.TAKEN to "Taken",
-                                        Status.SKIPPED to "Skipped",
-                                        Status.UNLOGGED to "Later"
-                                    ).forEach { (st, label) ->
-                                        FilterChip(
-                                            selected = status == st,
-                                            onClick = { medStatuses[med.id] = st },
-                                            label = { Text(label) },
-                                            modifier = Modifier.weight(1f)
+                                    Surface(shape = RoundedCornerShape(10.dp), color = SymPalAqua) {
+                                        Text(
+                                            text = med.scheduleTime,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = SymPalOcean,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                                         )
+                                    }
+                                    Text(
+                                        text = med.label,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                                // Unified 3-segment pill toggle
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = SymPalCloud,
+                                    border = BorderStroke(1.dp, SymPalBorder)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(4.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        listOf(
+                                            Triple(Status.TAKEN, "Taken", SymPalTeal),
+                                            Triple(Status.SKIPPED, "Skipped", SymPalAmber),
+                                            Triple(Status.UNLOGGED, "Later", SymPalOcean)
+                                        ).forEach { (st, label, accent) ->
+                                            val isSel = status == st
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .height(38.dp)
+                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .background(if (isSel) accent else Color.Transparent)
+                                                    .clickable { medStatuses[med.id] = st },
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = label,
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Normal,
+                                                    color = if (isSel) Color.White else SymPalMuted
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                                 if (status == Status.SKIPPED) {

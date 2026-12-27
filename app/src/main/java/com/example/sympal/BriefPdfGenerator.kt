@@ -16,11 +16,11 @@ object BriefPdfGenerator {
     private const val WIDTH = 595
     private const val HEIGHT = 842
     private const val MARGIN = 34f
-    private val ink = Color.rgb(28, 43, 54)
-    private val muted = Color.rgb(86, 104, 111)
-    private val teal = Color.rgb(20, 109, 109)
-    private val pale = Color.rgb(237, 245, 244)
-    private val border = Color.rgb(208, 222, 222)
+    private val ink = Color.rgb(14, 42, 56)
+    private val muted = Color.rgb(75, 105, 119)
+    private val teal = Color.rgb(20, 150, 127)
+    private val pale = Color.rgb(241, 249, 255)
+    private val border = Color.rgb(203, 226, 234)
 
     private class Sheet(private val canvas: Canvas) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)

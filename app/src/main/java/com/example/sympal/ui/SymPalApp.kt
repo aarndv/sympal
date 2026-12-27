@@ -5,11 +5,14 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
+import androidx.compose.material.icons.automirrored.rounded.EventNote
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -95,15 +98,16 @@ fun SymPalApp(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                        .padding(horizontal = 20.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                         Text(
-                            text = "SymPal · ${episode.patientName}",
-                            style = MaterialTheme.typography.titleMedium,
+                            text = "Hi, ${episode.patientName}",
+                            style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
+                            color = SymPalInk,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -111,19 +115,22 @@ fun SymPalApp(
                             text = "$modeLabel · Visit ${episode.targetVisitDate}" +
                                 (if (active) "" else " · ${episode.phase.name.lowercase()}") + simulatedTag,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = SymPalMuted,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Spacer(Modifier.width(8.dp))
-                    OutlinedButton(
-                        onClick = { showDiaryChooser = true },
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = SymPalAqua.copy(alpha = 0.65f)
                     ) {
-                        Icon(Icons.Rounded.SwapHoriz, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Diaries")
+                        Text(
+                            text = "SymPal",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = SymPalOcean,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
                     }
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -147,7 +154,7 @@ fun SymPalApp(
                 NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                     val navItems = listOf(
                         "Today" to Icons.Rounded.Today,
-                        "Plan" to Icons.Rounded.EventNote,
+                        "Plan" to Icons.AutoMirrored.Rounded.EventNote,
                         "Brief" to Icons.Rounded.Description,
                         "More" to Icons.Rounded.MoreHoriz
                     )
@@ -168,8 +175,8 @@ fun SymPalApp(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(horizontal = 18.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             if (state.busy) {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
@@ -180,16 +187,11 @@ fun SymPalApp(
                     diary = diary,
                     progress = progress,
                     date = date,
-                    demo = demo,
                     post = post,
                     active = active,
                     catalog = state.catalog,
                     onOpenCheckIn = { checkInDate = it },
-                    onOpenDetails = { detailsDate = it },
-                    onNotifyTest = { onNotifyTest(false) },
-                    onPickReminderTime = {
-                        openTimePicker(ctx, episode.reminderTime ?: "19:00", onEnableReminders)
-                    }
+                    onOpenDetails = { detailsDate = it }
                 )
                 1 -> PlanTab(
                     diary = diary,
@@ -247,8 +249,8 @@ fun SymPalApp(
         ) {
             Surface(
                 shape = RoundedCornerShape(24.dp),
-                color = SymPalTealSoft,
-                border = BorderStroke(1.dp, SymPalTeal.copy(alpha = 0.35f)),
+                color = SymPalMint,
+                border = BorderStroke(1.dp, SymPalTeal.copy(alpha = 0.4f)),
                 shadowElevation = 2.dp
             ) {
                 Row(
@@ -257,7 +259,7 @@ fun SymPalApp(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = SymPalTeal, modifier = Modifier.size(18.dp))
-                    Text("Check-in saved", style = MaterialTheme.typography.labelMedium, color = SymPalTealDeep, fontWeight = FontWeight.SemiBold)
+                    Text("Check-in saved", style = MaterialTheme.typography.labelMedium, color = SymPalOcean, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -500,91 +502,189 @@ private fun TodayTab(
     diary: Diary,
     progress: Progress,
     date: String,
-    demo: Boolean,
     post: Boolean,
     active: Boolean,
     catalog: Map<String, List<String>>,
     onOpenCheckIn: (String) -> Unit,
-    onOpenDetails: (String) -> Unit,
-    onNotifyTest: () -> Unit,
-    onPickReminderTime: () -> Unit
+    onOpenDetails: (String) -> Unit
 ) {
     val episode = diary.episode
     val todayLog = diary.days.find { it.logDate == date }
     val todayMeds = diary.directives.filter { it.category == Category.MEDICATION && it.applies(date) }
+    val takenToday = diary.entries.count { it.dailyLogId == todayLog?.id && it.status == Status.TAKEN }
     val loggedMedsToday = diary.entries.count { it.dailyLogId == todayLog?.id && it.status != Status.UNLOGGED }
     val isBaselineOnly = active && post && date == episode.createdAt &&
         todayLog != null && todayMeds.isNotEmpty() && loggedMedsToday == 0 &&
         todayLog.responses.isEmpty() && todayLog.anomalyNote.isNullOrBlank()
 
-    // 1. At-a-glance Today's Status Card
-    WireframeCard {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = "Today · $date",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold
-                )
-                val statusSummary = when {
-                    todayLog == null -> "Not logged yet · takes under a minute"
-                    isBaselineOnly -> "Baseline logged · record today's doses"
-                    else -> buildString {
-                        append("Logged · Severity ${todayLog.symptomSeverity}/5")
-                        if (post && todayMeds.isNotEmpty()) append(" · $loggedMedsToday of ${todayMeds.size} doses logged")
+    // 1. Compact Today & Follow-Up Readiness Card
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = SymPalCard,
+        border = BorderStroke(1.dp, SymPalBorder),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(SymPalAqua.copy(alpha = 0.5f))
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    IconBadge(
+                        icon = if (todayLog != null && !isBaselineOnly) Icons.Rounded.EventAvailable else Icons.Rounded.EditCalendar,
+                        container = SymPalCard,
+                        tint = SymPalOcean
+                    )
+                    Column {
+                        Text(
+                            text = "Today · $date",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = SymPalInk
+                        )
+                        val statusSummary = when {
+                            todayLog == null -> "Not logged yet · under 1 min"
+                            isBaselineOnly -> "Baseline logged · record today's doses"
+                            else -> "Logged · Severity ${todayLog.symptomSeverity}/5"
+                        }
+                        Text(text = statusSummary, style = MaterialTheme.typography.bodySmall, color = SymPalMuted)
                     }
                 }
-                Text(
-                    text = statusSummary,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                if (active) {
+                    Spacer(Modifier.width(8.dp))
+                    if (todayLog == null || isBaselineOnly) {
+                        Button(
+                            onClick = { onOpenCheckIn(date) },
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                        ) { Text("Log now") }
+                    } else {
+                        OutlinedButton(
+                            onClick = { onOpenCheckIn(date) },
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                        ) { Text("Edit") }
+                    }
+                }
+            }
+
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Follow-up readiness", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = SymPalInk)
+                    Text("${progress.readiness}%", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = SymPalOcean)
+                }
+                LinearProgressIndicator(
+                    progress = { progress.readiness / 100f },
+                    color = SymPalTeal,
+                    trackColor = SymPalAqua,
+                    modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(4.dp))
                 )
             }
-            if (active) {
-                Spacer(Modifier.width(8.dp))
-                if (todayLog == null || isBaselineOnly) {
-                    Button(onClick = { onOpenCheckIn(date) }) { Text("Log now") }
-                } else {
-                    OutlinedButton(onClick = { onOpenCheckIn(date) }) { Text("Edit") }
+        }
+    }
+
+    // 2. Two-Column Scannable Stat Tiles (explicit timeframes)
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        StatTile(
+            modifier = Modifier.weight(1f),
+            icon = Icons.Rounded.CalendarMonth,
+            badgeColor = SymPalAqua,
+            iconTint = SymPalOcean,
+            label = "Days logged",
+            value = "${diary.days.size} of ${progress.map.size}",
+            sublabel = "this diary"
+        )
+        if (post) {
+            val todayValue = if (todayMeds.isNotEmpty()) "$takenToday of ${todayMeds.size}" else "${progress.taken} of ${progress.due}"
+            val todayLabel = if (todayMeds.isNotEmpty()) "Doses taken today" else "Doses taken so far"
+            val totalSub = if (todayMeds.isNotEmpty()) "${progress.taken}/${progress.due} total" else "this diary"
+            StatTile(
+                modifier = Modifier.weight(1f),
+                icon = Icons.Rounded.Medication,
+                badgeColor = SymPalMint,
+                iconTint = SymPalTeal,
+                label = todayLabel,
+                value = todayValue,
+                sublabel = totalSub
+            )
+        } else {
+            val latestSev = diary.days.lastOrNull()?.symptomSeverity?.let { "$it / 5" } ?: "—"
+            StatTile(
+                modifier = Modifier.weight(1f),
+                icon = Icons.Rounded.MonitorHeart,
+                badgeColor = SymPalMint,
+                iconTint = SymPalTeal,
+                label = "Latest severity",
+                value = latestSev,
+                sublabel = diary.days.lastOrNull()?.logDate?.takeLast(5) ?: "not logged"
+            )
+        }
+    }
+
+    // 3. Today's Care Reminders ABOVE the Treatment Map so reminders are always visible without scrolling!
+    if (post) {
+        val guidance = diary.directives.filter {
+            it.applies(date) && it.category in listOf(Category.FOOD_RESTRICTION, Category.EXERCISE)
+        }
+        if (guidance.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                guidance.forEach { directive ->
+                    val isFood = directive.category == Category.FOOD_RESTRICTION
+                    val examples = if (isFood) catalog[directive.foodCatalogKey].orEmpty() else emptyList()
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = if (isFood) SymPalAmberSoft else SymPalMint,
+                        border = BorderStroke(1.dp, if (isFood) SymPalAmber.copy(alpha = 0.25f) else SymPalTeal.copy(alpha = 0.25f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            IconBadge(
+                                icon = if (isFood) Icons.Rounded.Restaurant else Icons.AutoMirrored.Rounded.DirectionsWalk,
+                                container = SymPalCard,
+                                tint = if (isFood) SymPalAmber else SymPalTeal
+                            )
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = if (isFood) "Food reminder · ${directive.label}" else "Planned activity · ${directive.label}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = SymPalInk
+                                )
+                                if (examples.isNotEmpty()) {
+                                    Text(
+                                        text = "e.g., ${examples.joinToString(", ")}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = SymPalMuted
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
     }
 
-    // 2. Follow-Up Readiness Card
-    WireframeCard {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("Follow-up readiness", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            Text("${progress.readiness}%", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        }
-        LinearProgressIndicator(
-            progress = { progress.readiness / 100f },
-            modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))
-        )
-        Text(
-            text = buildString {
-                append("${diary.days.size} of ${progress.map.size} days logged")
-                if (post) append(" · ${progress.taken} of ${progress.due} doses taken")
-            },
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(
-            text = "Honest check-ins and skipped-dose reasons both count toward readiness.",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-
-    // 3. Interactive Bounded Treatment Map Calendar (kizitonwose)
+    // 4. Compact Interactive Bounded Treatment Map (WeekCalendar by default, expandable to Full Month)
     TreatmentMapCalendarCard(
         diary = diary,
         progress = progress,
@@ -594,77 +694,6 @@ private fun TodayTab(
             if (active) onOpenCheckIn(dayIso) else onOpenDetails(dayIso)
         }
     )
-
-    // 4. Today's Care Reminders (Post-visit only)
-    if (post) {
-        val guidance = diary.directives.filter {
-            it.applies(date) && it.category in listOf(Category.FOOD_RESTRICTION, Category.EXERCISE)
-        }
-        if (guidance.isNotEmpty()) {
-            Text("Today's care reminders", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            guidance.forEach { directive ->
-                val isFood = directive.category == Category.FOOD_RESTRICTION
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = if (isFood) SymPalAmberSoft else SymPalTealSoft,
-                    border = BorderStroke(1.dp, if (isFood) SymPalAmber.copy(alpha = 0.25f) else SymPalTeal.copy(alpha = 0.22f)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(
-                                imageVector = if (isFood) Icons.Rounded.Restaurant else Icons.Rounded.DirectionsWalk,
-                                contentDescription = null,
-                                tint = if (isFood) SymPalAmber else SymPalTeal,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = if (isFood) "Food reminder" else "Planned activity",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (isFood) SymPalAmber else SymPalTealDeep
-                            )
-                        }
-                        Text(directive.label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                        if (isFood) {
-                            val examples = catalog[directive.foodCatalogKey].orEmpty()
-                            if (examples.isNotEmpty()) {
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    examples.forEach { dish ->
-                                        AssistChip(
-                                            onClick = {},
-                                            label = { Text(dish) },
-                                            colors = AssistChipDefaults.assistChipColors(containerColor = SymPalCard)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        if (demo) {
-            OutlinedButton(onClick = onNotifyTest, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Rounded.NotificationsNone, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Preview check-in alert")
-            }
-        } else if (active) {
-            OutlinedButton(onClick = onPickReminderTime, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Rounded.NotificationsNone, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    if (episode.reminderTime == null) "Set daily alert"
-                    else "Daily alert · ${episode.reminderTime} · Change"
-                )
-            }
-        }
-    }
 }
 
 @Composable
@@ -686,15 +715,47 @@ private fun PlanTab(
         Text("Care plan", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         WireframeCard {
             if (episode.instructions.isNotBlank()) {
-                Text(episode.instructions, style = MaterialTheme.typography.bodyMedium)
+                Surface(shape = RoundedCornerShape(12.dp), color = SymPalCloud, modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = episode.instructions,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = SymPalMuted,
+                        modifier = Modifier.padding(12.dp)
+                    )
+                }
             }
             if (diary.directives.isEmpty()) {
                 Text("No medications or daily reminders added yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            diary.directives.sortedBy { it.scheduleTime }.forEach {
-                val range = "${it.startsOn.ifEmpty { episode.createdAt }} to ${it.endsOn.ifEmpty { episode.targetVisitDate }}"
-                Text("• ${it.label} ${it.scheduleTime}".trim(), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                Text("  $range", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            diary.directives.sortedBy { it.scheduleTime }.forEach { item ->
+                val range = "${item.startsOn.ifEmpty { episode.createdAt }} to ${item.endsOn.ifEmpty { episode.targetVisitDate }}"
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    if (item.category == Category.MEDICATION && item.scheduleTime.isNotBlank()) {
+                        Surface(shape = RoundedCornerShape(10.dp), color = SymPalAqua) {
+                            Text(
+                                text = item.scheduleTime,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = SymPalOcean,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
+                    } else {
+                        IconBadge(
+                            icon = if (item.category == Category.FOOD_RESTRICTION) Icons.Rounded.Restaurant else Icons.AutoMirrored.Rounded.DirectionsWalk,
+                            container = if (item.category == Category.FOOD_RESTRICTION) SymPalAmberSoft else SymPalMint,
+                            tint = if (item.category == Category.FOOD_RESTRICTION) SymPalAmber else SymPalTeal
+                        )
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(item.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                        Text(range, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
             }
         }
         if (active) {
@@ -778,42 +839,91 @@ private fun BriefTab(
 ) {
     val episode = diary.episode
     Text("Visit brief", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-    WireframeCard {
-        Text("Patient-Reported Regimen and Logs", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-        Text(
-            "${episode.patientName} · ${if (post) "After visit" else "Before visit"} · ${episode.createdAt} to ${episode.closedAt ?: episode.targetVisitDate}",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Text("Check-ins · ${diary.days.size} of ${progress.map.size} days logged", style = MaterialTheme.typography.bodyMedium)
-        Text("Follow-up readiness · ${progress.readiness}%", style = MaterialTheme.typography.bodyMedium)
-        if (post) {
-            val adherenceText = progress.adherence?.let { "$it% (${progress.taken} of ${progress.due} doses)" } ?: "No doses due yet"
-            Text("Medication adherence · $adherenceText", style = MaterialTheme.typography.bodyMedium)
-        }
-        diary.days.lastOrNull()?.let { latest ->
-            val deltaStr = when (latest.symptomDelta) {
-                Delta.BETTER -> "Better"
-                Delta.UNCHANGED -> "Unchanged"
-                Delta.WORSE -> "Worse"
+
+    // Miniature stylized A4 clinician brief preview card
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = SymPalCard,
+        border = BorderStroke(1.dp, SymPalBorder),
+        shadowElevation = 2.dp,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            // Deep Ocean A4 header band
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(SymPalOcean)
+                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = "PATIENT-REPORTED REGIMEN AND LOGS",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = SymPalAqua,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "${episode.patientName} · ${if (post) "After visit" else "Before visit"}",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Color.White,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "${episode.createdAt} to ${episode.closedAt ?: episode.targetVisitDate}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.85f)
+                )
             }
-            Text("Latest check-in · ${latest.logDate} (${latest.symptomSeverity}/5 · $deltaStr)", style = MaterialTheme.typography.bodyMedium)
-        }
-        if (episode.visitQuestions.isNotBlank()) {
-            Text("Visit questions · ${episode.visitQuestions}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // 3 side-by-side KPI tiles matching the PDF's 3-box metric row
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BriefKpiTile(Modifier.weight(1f), "Check-ins", "${diary.days.size}/${progress.map.size}")
+                    if (post) {
+                        BriefKpiTile(Modifier.weight(1f), "Adherence", progress.adherence?.let { "$it%" } ?: "—")
+                    } else {
+                        BriefKpiTile(Modifier.weight(1f), "Visit", episode.targetVisitDate.takeLast(5))
+                    }
+                    BriefKpiTile(Modifier.weight(1f), "Readiness", "${progress.readiness}%")
+                }
+
+                diary.days.lastOrNull()?.let { latest ->
+                    val deltaStr = when (latest.symptomDelta) {
+                        Delta.BETTER -> "Better"
+                        Delta.UNCHANGED -> "Unchanged"
+                        Delta.WORSE -> "Worse"
+                    }
+                    Text(
+                        "Latest check-in · ${latest.logDate} (${latest.symptomSeverity}/5 · $deltaStr)",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = SymPalInk
+                    )
+                }
+                if (episode.visitQuestions.isNotBlank()) {
+                    Surface(shape = RoundedCornerShape(12.dp), color = SymPalCloud, modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("For the next visit", style = MaterialTheme.typography.labelSmall, color = SymPalOcean, fontWeight = FontWeight.SemiBold)
+                            Text(episode.visitQuestions, style = MaterialTheme.typography.bodySmall, color = SymPalInk)
+                        }
+                    }
+                }
+            }
         }
     }
 
     // In-app 10-day symptom severity trend chart (Vico)
     SymptomTrendChartCard(diary = diary, throughDate = date)
 
-    Button(onClick = onExportLocal, modifier = Modifier.fillMaxWidth().height(50.dp)) {
+    Button(onClick = onExportLocal, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().height(50.dp)) {
         Icon(Icons.Rounded.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
         Text("Generate & share PDF")
     }
-    OutlinedButton(onClick = onExportAi, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+    OutlinedButton(onClick = onExportAi, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().height(48.dp)) {
         Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
         Text("Share PDF with AI summary")
@@ -835,34 +945,137 @@ private fun MoreTab(
     onResetSimulatedDate: () -> Unit,
     onOpenAiKey: () -> Unit
 ) {
+    var footerTaps by remember { mutableIntStateOf(0) }
+    var showDemoTools by remember { mutableStateOf(demoDayOffsetDays > 0) }
+
     Text("Diaries", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-    Button(onClick = onStartNew, modifier = Modifier.fillMaxWidth()) { Text("Start a new diary") }
-    OutlinedButton(onClick = onSwitchDiary, modifier = Modifier.fillMaxWidth()) { Text("Switch diary or review archive") }
+    Button(onClick = onStartNew, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().height(48.dp)) {
+        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text("Start a new diary")
+    }
+    OutlinedButton(onClick = onSwitchDiary, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+        Icon(Icons.Rounded.SwapHoriz, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text("Switch diary or review archive")
+    }
 
-    Text(if (demo) "Demo tools" else "Manage diary", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
     if (!demo) {
-        if (active) OutlinedButton(onClick = { onPhase(Phase.COMPLETED) }, modifier = Modifier.fillMaxWidth()) { Text("Complete diary") }
-        if (episode.phase != Phase.ARCHIVED) OutlinedButton(onClick = { onPhase(Phase.ARCHIVED) }, modifier = Modifier.fillMaxWidth()) { Text("Archive diary") }
-        if (!active) OutlinedButton(onClick = { onPhase(Phase.ACTIVE) }, modifier = Modifier.fillMaxWidth()) { Text("Reopen diary") }
-    } else {
-        OutlinedButton(onClick = onResetDemo, modifier = Modifier.fillMaxWidth()) { Text("Reset Marco Seed (Day 9)") }
-        OutlinedButton(onClick = onMockDayTen, modifier = Modifier.fillMaxWidth()) { Text("Log Mock Day 10 Check-In") }
-        OutlinedButton(onClick = { onNotifyTest(false) }, modifier = Modifier.fillMaxWidth()) { Text("Test Notification Now") }
-        OutlinedButton(onClick = { onNotifyTest(true) }, modifier = Modifier.fillMaxWidth()) { Text("Schedule medication test in 1 minute") }
+        Text("Manage diary", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        if (active) OutlinedButton(onClick = { onPhase(Phase.COMPLETED) }, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) { Text("Complete diary") }
+        if (episode.phase != Phase.ARCHIVED) OutlinedButton(onClick = { onPhase(Phase.ARCHIVED) }, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) { Text("Archive diary") }
+        if (!active) OutlinedButton(onClick = { onPhase(Phase.ACTIVE) }, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) { Text("Reopen diary") }
     }
 
-    Text("Testing & AI", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-    OutlinedButton(onClick = onSimulateNextDay, modifier = Modifier.fillMaxWidth()) { Text("Simulate next day (+1 day)") }
-    if (demoDayOffsetDays > 0) {
-        OutlinedButton(onClick = onResetSimulatedDate, modifier = Modifier.fillMaxWidth()) { Text("Reset simulated date (today)") }
+    Spacer(Modifier.height(12.dp))
+    // Subtle footer: tap 3 times to toggle hidden Demo & testing tools so they never clutter the main UI
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable {
+                footerTaps += 1
+                if (footerTaps >= 3) {
+                    showDemoTools = !showDemoTools
+                    footerTaps = 0
+                }
+            }
+            .padding(vertical = 10.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = if (showDemoTools) "SymPal · Offline patient diary (demo tools open)" else "SymPal · Offline patient diary",
+            style = MaterialTheme.typography.labelSmall,
+            color = SymPalMuted
+        )
     }
-    OutlinedButton(onClick = onOpenAiKey, modifier = Modifier.fillMaxWidth()) { Text("AI API key") }
+
+    if (showDemoTools) {
+        WireframeCard {
+            Text("Demo & testing tools", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = SymPalOcean)
+            if (demo) {
+                OutlinedButton(onClick = onResetDemo, modifier = Modifier.fillMaxWidth()) { Text("Reset Marco Seed (Day 9)") }
+                OutlinedButton(onClick = onMockDayTen, modifier = Modifier.fillMaxWidth()) { Text("Log Mock Day 10 Check-In") }
+                OutlinedButton(onClick = { onNotifyTest(false) }, modifier = Modifier.fillMaxWidth()) { Text("Test Notification Now") }
+                OutlinedButton(onClick = { onNotifyTest(true) }, modifier = Modifier.fillMaxWidth()) { Text("Schedule medication test in 1 minute") }
+            }
+            OutlinedButton(onClick = onSimulateNextDay, modifier = Modifier.fillMaxWidth()) { Text("Simulate next day (+1 day)") }
+            if (demoDayOffsetDays > 0) {
+                OutlinedButton(onClick = onResetSimulatedDate, modifier = Modifier.fillMaxWidth()) { Text("Reset simulated date (today)") }
+            }
+            OutlinedButton(onClick = onOpenAiKey, modifier = Modifier.fillMaxWidth()) { Text("AI API key") }
+        }
+    }
+}
+
+@Composable
+private fun IconBadge(icon: ImageVector, container: Color, tint: Color) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = container,
+        modifier = Modifier.size(40.dp)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+        }
+    }
+}
+
+@Composable
+private fun StatTile(
+    modifier: Modifier = Modifier,
+    icon: ImageVector,
+    badgeColor: Color,
+    iconTint: Color,
+    label: String,
+    value: String,
+    sublabel: String = ""
+) {
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = SymPalCard,
+        border = BorderStroke(1.dp, SymPalBorder),
+        modifier = modifier
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            IconBadge(icon = icon, container = badgeColor, tint = iconTint)
+            Column {
+                Text(label, style = MaterialTheme.typography.labelSmall, color = SymPalMuted, maxLines = 1)
+                Text(value, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = SymPalInk)
+                if (sublabel.isNotBlank()) {
+                    Text(sublabel, style = MaterialTheme.typography.labelSmall, color = SymPalMuted)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BriefKpiTile(modifier: Modifier = Modifier, label: String, value: String) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = SymPalCloud,
+        border = BorderStroke(1.dp, SymPalBorder),
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = SymPalMuted)
+            Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = SymPalOcean)
+        }
+    }
 }
 
 @Composable
 private fun WireframeCard(content: @Composable ColumnScope.() -> Unit) {
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth()
