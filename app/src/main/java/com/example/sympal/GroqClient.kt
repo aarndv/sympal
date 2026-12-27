@@ -21,7 +21,7 @@ data class Narrative(val text: String, val source: String)
 
 class GroqClient(private val key: String = BuildConfig.GROQ_API_KEY) {
     private val questions = listOf("How did your symptoms change today?",
-        "Which doses did you take or skip?", "Did you notice anything unusual today?",
+        "When did you notice your symptoms today, if at all?", "Did you notice anything unusual today?",
         "What would you like to tell your clinician?")
 
     private fun request(system: String, input: String): JSONObject {
@@ -178,8 +178,12 @@ class GroqClient(private val key: String = BuildConfig.GROQ_API_KEY) {
                 Do NOT rewrite or replace existing questions unless the patient reported that symptom stopped;
                 existing questions are kept automatically and old open-ended questions rotate out FIFO.
                 Only put a question in removeQuestions if the patient clearly said that symptom stopped or resolved.
+                Keep tracking the primary symptom unless the patient reported it stopped.
                 Provide 0 to 2 short, plain-English new questions in addQuestions when todayAnswers or todayNote
                 mention a specific time, activity, pattern, or symptom detail worth following up on tomorrow.
+                Ask at most ONE question per distinct new symptom or detail — never ask both a When/What
+                question and a Did/Was question about the same thing. Include at most ONE open-ended
+                (When/What) question in addQuestions so existing symptom tracking stays anchored.
                 Each new question must start with When, What, Did, or Was, never assume the symptom occurred,
                 include "today" or "since the last check-in", and add "if at all" when asking when a symptom
                 occurred. Ask what happened or when, not what caused it. Do not diagnose, suggest causes or
@@ -199,12 +203,19 @@ class GroqClient(private val key: String = BuildConfig.GROQ_API_KEY) {
             .filter { it.lowercase() in activeSet }
         val addArray = result.optJSONArray("addQuestions") ?: JSONArray()
         require(addArray.length() <= 2)
-        val add = List(addArray.length()) { addArray.getString(it).trim() }
-        require(add.all {
+        val rawAdd = List(addArray.length()) { addArray.getString(it).trim() }
+        require(rawAdd.all {
             it.length in 12..120 && it.split(Regex("\\s+")).size <= 18 &&
                 it.endsWith('?') && '\n' !in it && !speculation.containsMatchIn(it) &&
                 starter.containsMatchIn(it)
         })
+        // Allow at most 1 new open-ended question per day so two new details don't evict the primary symptom at once.
+        var openAdded = 0
+        val add = rawAdd.filter { q ->
+            if (isYesNoQuestion(q)) true
+            else if (openAdded < 1) { openAdded++; true }
+            else false
+        }
         val merged = mergeNextDayQuestions(activeQuestions, remove, add)
         if (merged.isEmpty() || merged == activeQuestions) return null
         return QuestionDraft(merged, "AI draft")

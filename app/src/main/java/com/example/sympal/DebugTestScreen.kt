@@ -212,7 +212,7 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
         val post = e.mode == Mode.POST_VISIT
         val active = e.phase == Phase.ACTIVE
         val date = if (demo) e.targetVisitDate else minOf(localDate(), e.targetVisitDate)
-        checkInButton.visibility = if (active) VISIBLE else GONE
+        checkInButton.visibility = if (active && section <= 1) VISIBLE else GONE
         checkInButton.contentDescription = "Check in for $date"
         checkInButton.setOnClickListener { checkIn(d, date) }
         navigation.visibility = VISIBLE
@@ -350,7 +350,7 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
                 }
             }
             if (e.instructions.isNotBlank()) column.label(e.instructions)
-            d.directives.forEach { column.label("• ${it.label} ${it.scheduleTime}  ·  ${it.startsOn.ifEmpty { e.createdAt }} to ${it.endsOn.ifEmpty { e.targetVisitDate }}") }
+            d.directives.sortedBy { it.scheduleTime }.forEach { column.label("• ${it.label} ${it.scheduleTime}  ·  ${it.startsOn.ifEmpty { e.createdAt }} to ${it.endsOn.ifEmpty { e.targetVisitDate }}") }
             e.questionsOn(date).forEach { column.label("• $it") }
             column.heading("Symptoms")
             d.symptoms.forEach {
@@ -701,7 +701,7 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
         val severity = options(d.symptoms.firstOrNull()?.symptomName ?: "Severity", scale,
             (day?.symptomSeverity ?: 0) - 1)
         val answers = mutableMapOf<Long, () -> Answer?>()
-        val applicable = d.directives.filter { it.applies(date) }
+        val applicable = d.directives.filter { it.applies(date) }.sortedBy { it.scheduleTime }
         val due = applicable.filter {
             it.category == Category.MEDICATION && (date < localDate() || it.scheduleTime <= localTime() &&
                 date == localDate()) && previous[it.id]?.status in listOf(null, Status.UNLOGGED)
@@ -753,10 +753,9 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
             }
         }
         val previousNewSymptom = day?.responses?.get(NEW_SYMPTOM_KEY).orEmpty()
-        val hasNewSymptom = options("Are you feeling a new symptom today?", listOf("No", "Yes"),
-            if (previousNewSymptom.isNotBlank()) 1 else 0)
+        val hasNewSymptom = flag("I'm feeling a new symptom today", previousNewSymptom.isNotBlank())
         val newSymptomBox = Form(host, false).apply {
-            visibility = if (previousNewSymptom.isNotBlank()) View.VISIBLE else View.GONE
+            visibility = if (hasNewSymptom.isChecked) View.VISIBLE else View.GONE
         }
         addView(newSymptomBox)
         val newSymptomField = newSymptomBox.field("What new symptom are you feeling?", previousNewSymptom).apply {
@@ -776,11 +775,11 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
                     }.show()
             }.show()
         }
-        hasNewSymptom.setOnCheckedChangeListener { _, _ ->
-            newSymptomBox.visibility = if (hasNewSymptom.index() == 1) View.VISIBLE else View.GONE
+        hasNewSymptom.setOnCheckedChangeListener { _, checked ->
+            newSymptomBox.visibility = if (checked) View.VISIBLE else View.GONE
         }
         responses[NEW_SYMPTOM_KEY] = {
-            if (hasNewSymptom.index() == 1) newSymptomField.value() else ""
+            if (hasNewSymptom.isChecked) newSymptomField.value() else ""
         }
         val note = field("Note (optional)", day?.anomalyNote.orEmpty())
         show(date) {
