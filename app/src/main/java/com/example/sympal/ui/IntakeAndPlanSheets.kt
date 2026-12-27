@@ -102,15 +102,10 @@ fun TailorQuestionsFlow(
     }
 
     if (loading) {
-        AlertDialog(
-            onDismissRequest = {},
-            title = { Text("Personalizing your daily check-in…") },
-            text = {
-                Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
-                }
-            },
-            confirmButton = {}
+        SymPalLoadingDialog(
+            title = "Personalizing your daily check-in…",
+            subtitle = "You’ll be able to review and edit the questions before saving.",
+            aiIcon = true
         )
     } else if (draft == null) {
         AlertDialog(
@@ -118,7 +113,7 @@ fun TailorQuestionsFlow(
             title = { Text("Customize daily check-in") },
             text = {
                 Text(
-                    "Send your symptom details and questions to Groq for two daily check-in suggestions? You can edit them before saving."
+                    "Use artificial intelligence to suggest two short daily check-in questions from your symptom details and visit questions? You can edit them before saving."
                 )
             },
             confirmButton = {
@@ -131,7 +126,7 @@ fun TailorQuestionsFlow(
                             loading = false
                         }
                     }
-                }) { Text("Send to Groq") }
+                }) { Text("Use AI") }
             },
             dismissButton = {
                 TextButton(onClick = { draft = localDailyQuestions(context) }) {
@@ -177,7 +172,7 @@ fun TailorQuestionsFlow(
                     OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancel") }
                     Button(
                         onClick = {
-                            val selected = editable.map { it.trim() }
+                            val selected = editable.map { it.trim() }.filter { it.isNotEmpty() }
                             if (selected.size !in 2..3 || selected.distinct().size != selected.size ||
                                 selected.any { it.length !in 3..120 }) {
                                 err = "Keep two or three short, different daily questions."
@@ -727,11 +722,19 @@ private fun CarePlanEditorContent(
         Text("Customize questions for a date")
     }
 
+    if (parsing) {
+        SymPalLoadingDialog(
+            title = "Reading your doctor’s instructions…",
+            subtitle = "Drafting care items and daily check-in questions for your review.",
+            aiIcon = true
+        )
+    }
+
     if (showAiConfirm) {
         AlertDialog(
             onDismissRequest = { showAiConfirm = false },
             title = { Text("Suggest care and questions") },
-            text = { Text("Send your instructions to Groq for a draft care plan and questions? You can review each suggestion.") },
+            text = { Text("Use artificial intelligence to turn these instructions into a draft care plan and questions? You can review each suggestion.") },
             confirmButton = {
                 TextButton(onClick = {
                     showAiConfirm = false
@@ -743,7 +746,7 @@ private fun CarePlanEditorContent(
                             parsing = false
                         }
                     }
-                }) { Text("Send to Groq") }
+                }) { Text("Use AI") }
             },
             dismissButton = { TextButton(onClick = { showAiConfirm = false }) { Text("Cancel") } }
         )
@@ -1083,24 +1086,35 @@ fun DayDetailsSheet(
 @Composable
 fun AiKeyDialog(onDismiss: () -> Unit, onSave: (String) -> Unit) {
     var key by remember { mutableStateOf("") }
+    var err by remember { mutableStateOf<String?>(null) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Personal Groq key") },
+        title = { Text("Personal AI key") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = key,
-                    onValueChange = { key = it },
+                    onValueChange = { key = it; err = null },
                     label = { Text("API key") },
-                    supportingText = { Text("Stored on this device. With a key, SymPal can send check-in details and recent observations to Groq to tailor the next day’s questions. Save a blank field to clear your key.") },
+                    supportingText = { Text("Stored on this device. With a key, SymPal can use artificial intelligence to suggest care plans, summarize briefs, and tailor next-day questions. Save a blank field to clear your key.") },
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+                err?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(key.trim()) }) { Text("Save") } },
+        confirmButton = {
+            TextButton(onClick = {
+                val trimmed = key.trim()
+                if (trimmed.isNotEmpty() && !trimmed.matches(Regex("gsk_[A-Za-z0-9_-]+"))) {
+                    err = "Enter a valid API key (or leave blank to clear)."
+                } else {
+                    onSave(trimmed)
+                }
+            }) { Text("Save") }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
 }

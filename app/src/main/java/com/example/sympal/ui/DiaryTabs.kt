@@ -15,6 +15,7 @@ import com.example.sympal.ui.theme.*
 @Composable
 internal fun PlanTab(
     diary: Diary, date: String, demo: Boolean, post: Boolean, active: Boolean,
+    catalog: Map<String, List<String>>,
     onEditCarePlan: () -> Unit, onOpenReminders: () -> Unit,
     onTailorQuestions: () -> Unit, onEditPreVisitQuestions: () -> Unit,
     onContinueAfterVisit: () -> Unit, onEditSymptomDetails: () -> Unit
@@ -29,14 +30,28 @@ internal fun PlanTab(
                 Text(if (active) "Add your doctor’s instructions, medicines or activities here." else "No scheduled care.",
                     style = MaterialTheme.typography.bodyMedium, color = SymPalMuted)
             }
-            diary.directives.sortedBy { it.scheduleTime.ifEmpty { "24:00" } }.forEach { item ->
-                val start = item.startsOn.ifEmpty { episode.createdAt }
-                val end = item.endsOn.ifEmpty { episode.targetVisitDate }
-                val range = if (start == end) diaryDate(start) else "${diaryDate(start, "MMM d")} – ${diaryDate(end)}"
-                when (item.category) {
-                    Category.MEDICATION -> DiaryRow(Icons.Rounded.Medication, item.label, "${diaryTime(item.scheduleTime)} · $range")
-                    Category.FOOD_RESTRICTION -> DiaryRow(Icons.Rounded.Restaurant, item.label, range, SymPalAmberSoft, SymPalAmber)
-                    Category.EXERCISE -> DiaryRow(Icons.AutoMirrored.Rounded.DirectionsWalk, item.label, range, SymPalMint, SymPalTeal)
+            val groups = listOf(
+                Triple(Category.MEDICATION, "Medicines", diary.directives.filter { it.category == Category.MEDICATION }.sortedBy { it.scheduleTime }),
+                Triple(Category.FOOD_RESTRICTION, "Food limits", diary.directives.filter { it.category == Category.FOOD_RESTRICTION }),
+                Triple(Category.EXERCISE, "Activities", diary.directives.filter { it.category == Category.EXERCISE })
+            ).filter { it.third.isNotEmpty() }
+
+            groups.forEachIndexed { groupIndex, (category, heading, items) ->
+                if (groupIndex > 0) HorizontalDivider()
+                Text(heading, style = MaterialTheme.typography.titleSmall, color = SymPalMuted)
+                items.forEach { item ->
+                    val start = item.startsOn.ifEmpty { episode.createdAt }
+                    val end = item.endsOn.ifEmpty { episode.targetVisitDate }
+                    val range = if (start == end) diaryDate(start) else "${diaryDate(start, "MMM d")} – ${diaryDate(end)}"
+                    when (category) {
+                        Category.MEDICATION -> DiaryRow(Icons.Rounded.Medication, item.label, "${diaryTime(item.scheduleTime)} · $range")
+                        Category.FOOD_RESTRICTION -> {
+                            val examples = catalog[item.foodCatalogKey].orEmpty()
+                            val detail = if (examples.isEmpty()) range else "e.g. ${examples.joinToString(", ")} · $range"
+                            DiaryRow(Icons.Rounded.Restaurant, item.label, detail, SymPalAmberSoft, SymPalAmber)
+                        }
+                        Category.EXERCISE -> DiaryRow(Icons.AutoMirrored.Rounded.DirectionsWalk, item.label, range, SymPalMint, SymPalTeal)
+                    }
                 }
             }
             if (active && !demo) {
@@ -117,7 +132,7 @@ internal fun BriefTab(
         Text("Generate & share PDF")
     }
     TextButton(onClick = onExportAi, modifier = Modifier.fillMaxWidth()) {
-        Text("Share PDF with Groq summary")
+        Text("Share PDF with AI summary")
     }
 }
 
@@ -155,7 +170,7 @@ internal fun MoreTab(
         }
     }
     DiaryCard {
-        DiaryRow(Icons.Rounded.Key, "Personal Groq key", "Optional AI features", onClick = onOpenAiKey)
+        DiaryRow(Icons.Rounded.Key, "Personal AI key", "Optional AI features", onClick = onOpenAiKey)
         if (BuildConfig.DEBUG) {
             HorizontalDivider()
             DiaryRow(Icons.Rounded.Build, "Demo & testing tools", if (showDemoTools) "Hide tools" else "Show tools") {

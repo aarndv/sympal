@@ -247,7 +247,7 @@ class DiaryStore(private val context: Context, private val name: String? = "diar
     fun changePhase(id: Long, phase: Phase) = writableDatabase.transaction {
         val e = episodeById(id)
         require(id != DemoDiary.id)
-        val end = if (phase == Phase.ACTIVE) null else e.closedAt ?: minOf(localDate(), e.targetVisitDate)
+        val end = if (phase == Phase.ACTIVE) null else e.closedAt ?: maxOf(e.createdAt, minOf(localDate(), e.targetVisitDate))
         execSQL("UPDATE Episode SET phase=?, closedAt=? WHERE id=?", arrayOf<Any?>(phase.name, end, id))
     }
 

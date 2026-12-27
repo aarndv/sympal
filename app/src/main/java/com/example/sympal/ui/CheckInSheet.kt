@@ -108,9 +108,12 @@ fun CheckInSheet(
                     }
                     TextButton(onClick = onDismiss) { Text("Close") }
                 }
-                val symptom = diary.symptoms.firstOrNull()?.symptomName ?: "Symptom severity"
+                val symptomPrompt = diary.symptoms.firstOrNull()?.symptomName?.trim()
+                    ?.takeIf { it.isNotEmpty() && it.length <= 40 }
+                    ?.let { "How strong is your ${it.lowercase()} today?" }
+                    ?: "How strong are your symptoms today?"
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(symptom, style = MaterialTheme.typography.titleMedium)
+                    Text(symptomPrompt, style = MaterialTheme.typography.titleMedium)
                     SeverityScale(severity) { severity = it; errorText = null }
                     errorText?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
                 }

@@ -116,7 +116,7 @@ class DiaryUiTest {
         }
         compose.onNodeWithText("Today’s care").assertDoesNotExist()
         compose.onNodeWithContentDescription("3 of 5, Moderate").assertDoesNotExist()
-        compose.onNodeWithText("Tap + to check in", substring = true).assertIsDisplayed().assertHasNoClickAction()
+        compose.onNodeWithText("Not checked in yet", substring = true).assertIsDisplayed().assertHasNoClickAction()
     }
 
     @Test fun dashboardFitsAboveNavigationOnShortAndTallPhones() {

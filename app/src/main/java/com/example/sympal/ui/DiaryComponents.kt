@@ -1,22 +1,34 @@
 package com.example.sympal.ui
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.example.sympal.R
 import com.example.sympal.ui.theme.*
 import java.time.LocalDate
 import java.time.LocalTime
@@ -120,5 +132,97 @@ internal fun SeverityScale(severity: Int, onSelect: (Int) -> Unit) {
             if (severity in 2..4) Text(severityLabels[severity - 1], style = MaterialTheme.typography.titleSmall, color = SymPalOcean)
             Text("Severe", style = MaterialTheme.typography.bodySmall, color = SymPalMuted)
         }
+    }
+}
+
+@Composable
+internal fun SymPalLoadingCard(
+    title: String,
+    subtitle: String,
+    aiIcon: Boolean = true
+) {
+    val transition = rememberInfiniteTransition(label = "LoadingPulse")
+    val pulse by transition.animateFloat(
+        initialValue = 0.92f,
+        targetValue = 1.08f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(950, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "PulseScale"
+    )
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = SymPalCard,
+        border = BorderStroke(1.dp, SymPalBorder),
+        shadowElevation = 6.dp,
+        modifier = Modifier.widthIn(min = 260.dp, max = 320.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 26.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(84.dp)) {
+                Box(
+                    modifier = Modifier
+                        .size(78.dp)
+                        .scale(pulse)
+                        .background(if (aiIcon) SymPalMint else SymPalAqua, CircleShape)
+                )
+                CircularProgressIndicator(
+                    modifier = Modifier.size(66.dp),
+                    color = SymPalTeal,
+                    trackColor = SymPalAqua,
+                    strokeWidth = 3.5.dp,
+                    strokeCap = StrokeCap.Round
+                )
+                Surface(shape = CircleShape, color = SymPalCard, modifier = Modifier.size(46.dp)) {
+                    Box(contentAlignment = Alignment.Center) {
+                        if (aiIcon) {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoAwesome,
+                                contentDescription = null,
+                                tint = SymPalOcean,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        } else {
+                            Image(
+                                painter = painterResource(R.drawable.sympal_mark),
+                                contentDescription = null,
+                                modifier = Modifier.size(28.dp)
+                            )
+                        }
+                    }
+                }
+            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = SymPalInk,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = SymPalMuted,
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
+@Composable
+internal fun SymPalLoadingDialog(
+    title: String,
+    subtitle: String,
+    aiIcon: Boolean = true
+) {
+    Dialog(
+        onDismissRequest = {},
+        properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false)
+    ) {
+        SymPalLoadingCard(title = title, subtitle = subtitle, aiIcon = aiIcon)
     }
 }

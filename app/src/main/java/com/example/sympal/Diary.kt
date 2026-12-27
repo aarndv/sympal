@@ -149,7 +149,7 @@ fun Diary.progress(throughDate: String, throughTime: String = "23:59"): Progress
     return Progress(taken, due, (100.0 * points / possible).roundToInt().coerceIn(0, 100), grid)
 }
 
-fun Diary.currentProgress() = if (episode.id == DemoDiary.id) progress(days.last().logDate)
+fun Diary.currentProgress() = if (episode.id == DemoDiary.id) progress(days.lastOrNull()?.logDate ?: episode.createdAt)
     else progress(localDate(), localTime())
 
 data class Answer(val status: Status, val reason: String? = null)

@@ -92,7 +92,7 @@ object Reminders {
         val manager = context.getSystemService(NotificationManager::class.java)
         if (!permitted(context) || !manager.areNotificationsEnabled()) return false
         if (Build.VERSION.SDK_INT >= 26 &&
-            manager.getNotificationChannel(channel).importance == NotificationManager.IMPORTANCE_NONE) return false
+            manager.getNotificationChannel(channel)?.importance == NotificationManager.IMPORTANCE_NONE) return false
         val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE)
         val notification = NotificationCompat.Builder(context, channel)

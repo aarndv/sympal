@@ -1,52 +1,68 @@
 # SymPal
 
-SymPal is an offline-first Android companion app for recording symptoms and doctor-ordered care between clinic visits. It creates a one-page, patient-reported brief for the next appointment. The app is intended to feel calm, clear, and supportive while making daily check-ins easy to complete and review.
+**SymPal** is an offline-first Android companion app that helps patients record symptoms and doctor-ordered care between clinic visits, then compiles their history into a scannable, one-page A4 clinician brief (`Patient-Reported Regimen and Logs`) for the next appointment.
 
-The [product requirements document](sympal_product_requirements_document.md) describes the two diaries and the clinician brief.
+[![Download v1.0.0 APK](https://img.shields.io/badge/Download-v1.0.0%20APK-095D7E?style=for-the-badge)](https://github.com/aarndv/sympal/releases/latest)
+[![License: MIT](https://img.shields.io/badge/License-MIT-14967F?style=for-the-badge)](LICENSE)
 
-## Start a diary
+---
 
-Open **More** and choose **Start a new diary**. Enter your name, choose whether you’re preparing for a visit or following a care plan, and pick your next visit date. The diary starts today by default. You can choose an earlier start date.
+## Screenshots
 
-Tap **Next**. For a post-visit diary, enter your doctor's instructions in **Your care plan**. You can add medicines, activities and food restrictions manually or review suggestions from Groq. Set the first and last day for each instruction. Choose the same date twice for a single day.
+<p align="center">
+  <img src="docs/screenshots/today.png" alt="SymPal Today screen" width="260" />
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/checkin.png" alt="SymPal Daily Check-In sheet" width="260" />
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/brief.png" alt="SymPal Visit Brief screen" width="260" />
+</p>
 
-Enter one daily question per line. **Customize questions for a date** replaces the usual questions on that day. After starting a post-visit diary, open **Plan** and tap **Reminders** to turn on dose reminders and set a daily check-in time. Android may delay delivery.
+---
 
-The last step asks what you are feeling, when it began, how often it happens and how strong it feels. You can describe it in your own words or browse examples by body area and feeling. **Add details for your doctor** lets you include triggers, remedies and a question for the visit. Tap **Start diary**. If you haven’t entered daily questions, you can review two suggestions. **Plan** lets you edit or tailor your questions later.
+## How SymPal Works
 
-## Check in and review your diary
+### 1. Choose a Diary Mode
+- **Before-Visit Diary:** Record baseline symptoms (what you feel, onset, frequency, severity 1–5, triggers, remedies tried) and questions for your upcoming consultation.
+- **After-Visit Diary:** Track doctor-ordered medications, ongoing symptoms, and daily food and activity reminders—including everyday Filipino dish examples (such as *bagoong*, *tuyo*, and *patis* for sodium; *halo-halo* and 3-in-1 coffee for sugar; *dinuguan* and sardines for purines).
+- **Seamless Transition:** Upgrade an active before-visit diary into an after-visit diary after your appointment while keeping your symptom history intact.
 
-Tap **+ Check in** in the bottom bar from any tab in an active diary. Choose how strong your symptom feels, then tap **Save check-in**. Saving works offline.
+### 2. Fast Daily Check-Ins (30–60 Seconds)
+- Tap **`+` Check in** from the bottom bar to log symptom severity (`1–5`), medication doses (`Taken`, `Skipped` with an optional reason, or `Later`), tailored daily questions, any new symptom, and an optional note.
+- Check-ins work completely offline and can be reviewed or backdated from the **Treatment map**.
 
-For a post-visit diary, choose **Taken**, **Skipped** or **Later** for each dose. A skipped dose can include a reason. **Later** keeps the dose unlogged. Food guidance and planned activity appear alongside your medicines on **Today**. For longer care plans, tap **Food limits** or **Activities** to see all instructions in that group. Tap the item count at the top of **Today’s care** to see the full schedule.
+### 3. Honest Progress & Follow-Up Readiness
+- **Treatment Map:** A bounded calendar view showing complete days, partial/skipped-with-reason days, and unlogged days at a glance—without punitive streaks.
+- **Follow-Up Readiness:** Measures how complete your clinical record is for your next appointment, giving equal documentation credit for honest skipped-dose reasons.
 
-The **Treatment map** shows a week at a glance. Tap **Full month** to browse earlier dates. Tap a past date to review an entry. Choose **Edit check-in** to correct it or **Add past entry** to fill in a missing day. Open **Brief** to review trends and share the PDF. Tap the name at the top of the screen to switch diaries.
+### 4. One-Page A4 Clinician Brief
+- Open the **Brief** tab to view your 10-day symptom severity trend and generate a native one-page A4 PDF (`Patient-Reported Regimen and Logs`) with an in-app preview before sharing or printing.
 
-Completing or archiving a diary pauses reminders and makes the entries read-only. Reopen it to resume editing. A new visit can have its own episode.
+<p align="center">
+  <img src="sample_clinician_brief.jpg" alt="Sample one-page A4 clinician brief PDF" width="460" />
+</p>
 
-## Try the demo
+### 5. Optional AI Assistance (With Offline Fallbacks)
+- SymPal runs completely offline by default. When an optional personal AI key is added in **More → Personal AI key**, SymPal can suggest draft care plans from pasted doctor instructions, tailor daily check-in questions (adapting next-day follow-ups based on your answers), and draft a short narrative summary for the clinician brief.
+- Every AI suggestion is reviewed before saving, and deterministic local fallbacks apply whenever you are offline.
 
-Run the debug app in Android Studio. Aaron starts with nine days recorded. Tap **+**, choose headache severity and the two dose outcomes, then save. A typical entry should take 30–60 seconds. A skipped dose can include a reason. On **Today**, tap **Food limits (3)** to review sodium, sugar and purine limits, or **Activities (3)** to see light walking, stretching and breathing exercises.
+---
 
-In **More**, expand **Demo & testing tools**. **Log Mock Day 10 Check-In** fills the final day with sample data. **Reset Aaron’s demo** restores the nine-day example. The demo uses fixed dates and treats each recorded day as finished.
+## Download & Install
 
-| Demo | Doses taken | Readiness |
-| --- | --- | --- |
-| Day 9 | 16/18 | 91% |
-| Mock Day 10 | 18/20 | 100% |
+1. Download the latest **`SymPal-v1.0.0.apk`** from [GitHub Releases](https://github.com/aarndv/sympal/releases/latest).
+2. Open the APK on your Android device (Android 7.0 / API 24 or newer) and allow installation from your browser/files app if prompted.
 
-Readiness counts five symptom details, one check-in per day and one record per scheduled dose across the episode. A reason for a skipped dose earns the same documentation credit as a taken dose. Adherence counts doses taken out of doses due.
+## Build from Source
 
-## Optional Groq access
+```bash
+git clone https://github.com/aarndv/sympal.git
+cd sympal
+./gradlew assembleDebug
+```
 
-Use **Personal Groq key** to store a key on this device. Release builds use the personal key. For development, the debug build can also read `GROQ_API_KEY` from local.properties. Keep that file and any debug APK containing the key private.
+- **Local Storage & Privacy:** All diary entries are stored locally in an encrypted SQLite database (`SQLCipher`) protected by Android Keystore. No cloud account or login is required.
+- **Built With:** Kotlin, Jetpack Compose (Material 3), SQLCipher, `kizitonwose` Calendar, Vico Charts, and Android `PdfDocument`.
 
-The care parser sends entered doctor instructions to Groq after you choose **Send to Groq**. Tailored question suggestions send the symptom details and questions you entered after you choose **Send to Groq**. With a key configured, saving a check-in with answers or notes can also send symptom details, responses and recent observations to Groq to adapt the next day’s questions. **Generate & share PDF** uses a local summary. **Share PDF with Groq summary** asks before sending calculated totals and dated notes. Use sample data for testing.
+## License
 
-## Local storage
-
-The encrypted diary and personal key are tied to this app installation through Android Keystore. Clearing app storage or uninstalling deletes access to them. PDF exports are ordinary readable files in private cache, shared through temporary read grants. The app clears cached briefs older than one hour at startup. Copies saved by other apps follow their own storage settings.
-
-Use **Test Notification Now** to check delivery and the scheduled test to exercise a one-time alarm. Android controls alert presentation and may delay scheduled delivery.
-
-The project is planned for the E-Konsulta Christmas Hackathon 2026.
+Licensed under the [MIT License](LICENSE).

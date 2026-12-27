@@ -35,7 +35,8 @@ import com.example.sympal.ui.theme.*
 fun SymPalApp(
     model: SymPalViewModel,
     onEnableReminders: (String) -> Unit,
-    onNotifyTest: (Boolean) -> Unit
+    onNotifyTest: (Boolean) -> Unit,
+    onSharePdf: (java.io.File) -> Unit
 ) {
     val state by model.state.collectAsState()
     val ctx = LocalContext.current
@@ -70,11 +71,12 @@ fun SymPalApp(
     val progress = state.progress
 
     if (diary == null || progress == null) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                CircularProgressIndicator()
-                Text(state.message.ifBlank { "Loading…" }, style = MaterialTheme.typography.bodyMedium)
-            }
+        Box(Modifier.fillMaxSize().background(SymPalCloud), contentAlignment = Alignment.Center) {
+            SymPalLoadingCard(
+                title = state.message.ifBlank { "Opening SymPal…" },
+                subtitle = "Preparing your offline diary.",
+                aiIcon = false
+            )
         }
         return
     }
@@ -123,6 +125,7 @@ fun SymPalApp(
             DiaryNavigation(
                 tab = tab,
                 active = active,
+                checkedInToday = diary.days.any { it.logDate == date },
                 onSelect = { tab = it },
                 onCheckIn = { checkInDate = date }
             )
@@ -160,6 +163,7 @@ fun SymPalApp(
                             demo = demo,
                             post = post,
                             active = active,
+                            catalog = state.catalog,
                             onEditCarePlan = { showCarePlanEditor = true },
                             onOpenReminders = { showRemindersDialog = true },
                             onTailorQuestions = { showTailorFlow = true },
@@ -199,7 +203,21 @@ fun SymPalApp(
                     Spacer(Modifier.height(8.dp))
                 }
             }
-            if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (state.busy) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(SymPalInk.copy(alpha = 0.22f))
+                        .clickable(enabled = false) {},
+                    contentAlignment = Alignment.Center
+                ) {
+                    SymPalLoadingCard(
+                        title = state.message.ifBlank { "Working…" },
+                        subtitle = "Just a moment while we update your diary.",
+                        aiIcon = false
+                    )
+                }
+            }
         }
     }
 
@@ -226,6 +244,17 @@ fun SymPalApp(
                 detailsDate = null
                 checkInDate = targetDate
             }) else null
+        )
+    }
+
+    state.pdf?.let { pdfFile ->
+        PdfPreviewSheet(
+            file = pdfFile,
+            onDismiss = { model.shared() },
+            onShare = { file ->
+                model.shared()
+                onSharePdf(file)
+            }
         )
     }
 
@@ -341,7 +370,7 @@ fun SymPalApp(
                 Button(
                     onClick = {
                         showPreVisitQuestionsEditor = false
-                        model.updatePlan(CarePlan(questions = text.trim()))
+                        model.updatePlan(CarePlan(questions = text.trim(), overrides = episode.questionOverrides))
                     },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 ) { Text("Save questions") }
@@ -410,12 +439,12 @@ fun SymPalApp(
         AlertDialog(
             onDismissRequest = { showAiSummaryConfirm = false },
             title = { Text("Share PDF with AI summary") },
-            text = { Text("Send your totals, dated notes and answers to Groq for a short summary? You can share the PDF when it’s ready.") },
+            text = { Text("Use artificial intelligence to draft a short summary from your totals, dated notes, and answers? You can share the PDF when it’s ready.") },
             confirmButton = {
                 TextButton(onClick = {
                     showAiSummaryConfirm = false
                     model.export(true)
-                }) { Text("Send to Groq") }
+                }) { Text("Use AI") }
             },
             dismissButton = { TextButton(onClick = { showAiSummaryConfirm = false }) { Text("Cancel") } }
         )
@@ -433,7 +462,13 @@ fun SymPalApp(
 }
 
 @Composable
-internal fun DiaryNavigation(tab: Int, active: Boolean, onSelect: (Int) -> Unit, onCheckIn: () -> Unit) {
+internal fun DiaryNavigation(
+    tab: Int,
+    active: Boolean,
+    onSelect: (Int) -> Unit,
+    onCheckIn: () -> Unit,
+    checkedInToday: Boolean = false
+) {
     // Reserve the raised area in the scaffold so the entire circle receives touches.
     val buttonSlot = 80.dp
     val labelGap = 6.dp
@@ -473,15 +508,25 @@ internal fun DiaryNavigation(tab: Int, active: Boolean, onSelect: (Int) -> Unit,
                     shape = CircleShape, color = SymPalCard, shadowElevation = 3.dp
                 ) {
                     Box(
-                        Modifier.padding(4.dp).background(SymPalOcean, CircleShape),
+                        Modifier.padding(4.dp).background(if (checkedInToday) SymPalTeal else SymPalOcean, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Rounded.Add, null, Modifier.size(40.dp), tint = SymPalCard)
+                        Icon(
+                            imageVector = if (checkedInToday) Icons.Rounded.Check else Icons.Rounded.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(38.dp),
+                            tint = SymPalCard
+                        )
                     }
                 }
                 Spacer(Modifier.height(labelGap))
-                Text("Check in", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
-                    color = SymPalOcean, textAlign = TextAlign.Center)
+                Text(
+                    text = if (checkedInToday) "Checked in" else "Check in",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = if (checkedInToday) SymPalTeal else SymPalOcean,
+                    textAlign = TextAlign.Center
+                )
             }
         }
     }

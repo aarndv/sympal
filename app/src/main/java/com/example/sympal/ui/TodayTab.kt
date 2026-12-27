@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
@@ -33,18 +34,17 @@ internal fun TodayTab(
     val care = if (post && active) diary.directives.filter { it.applies(date) }
         .sortedBy { it.scheduleTime.ifEmpty { "24:00" } } else emptyList()
     val past = episode.id != DemoDiary.id && date < localDate()
-    val symptom = diary.symptoms.firstOrNull()?.symptomName ?: "Severity"
     val summary = when {
         !active -> "${diaryDate(episode.createdAt)} – ${diaryDate(date)}"
-        log != null -> "$symptom · ${log.symptomSeverity} of 5"
+        log != null -> "Checked in · Severity ${log.symptomSeverity} of 5"
         past -> "Last day of this diary"
-        else -> "$symptom · Tap + to check in"
+        else -> "No check-in yet · Tap + to log today"
     }
 
     // Measure the available space after the app bar, system insets and navigation.
     // Keep a scroll fallback for enlarged text and unusually long patient-entered labels.
     BoxWithConstraints(Modifier.widthIn(max = 620.dp).fillMaxSize()) {
-        val compact = maxHeight < 610.dp
+        val compact = maxHeight < 620.dp
         val compactReadiness = maxHeight < 640.dp
         val roomy = maxHeight >= 680.dp
         val gap = when {
@@ -69,7 +69,42 @@ internal fun TodayTab(
                     modifier = Modifier.semantics { heading() },
                     style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium
                 )
-                Text(summary, style = MaterialTheme.typography.bodyMedium, color = SymPalMuted)
+                if (!active) {
+                    Text(summary, style = MaterialTheme.typography.bodyMedium, color = SymPalMuted)
+                } else {
+                    val checkedIn = log != null
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (checkedIn) SymPalMint else SymPalAqua.copy(alpha = 0.7f),
+                        border = BorderStroke(
+                            1.dp,
+                            if (checkedIn) SymPalTeal.copy(alpha = 0.35f) else SymPalOcean.copy(alpha = 0.2f)
+                        )
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = if (compact) 1.dp else 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (checkedIn) Icons.Rounded.CheckCircle else Icons.Rounded.Schedule,
+                                contentDescription = null,
+                                tint = if (checkedIn) SymPalTeal else SymPalOcean,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                text = when {
+                                    checkedIn -> "Checked in today · Severity ${log!!.symptomSeverity} of 5"
+                                    past -> "Not logged · Last day of this diary"
+                                    else -> "Not checked in yet"
+                                },
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (checkedIn) SymPalOcean else SymPalInk
+                            )
+                        }
+                    }
+                }
                 if (demoDayOffsetDays > 0) Text("Simulated date · ${diaryDate(localDate())}", color = SymPalOcean)
             }
 

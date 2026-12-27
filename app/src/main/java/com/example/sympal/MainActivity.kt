@@ -36,7 +36,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        if (!BuildConfig.DEBUG) {
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        }
         requestedTime = savedInstanceState?.getString("requestedTime")
         scheduled = savedInstanceState?.getBoolean("scheduled") ?: false
         Reminders.register(this)
@@ -49,23 +51,18 @@ class MainActivity : ComponentActivity() {
                         scheduled = isScheduled
                         if (Reminders.permitted(this)) notifyTest()
                         else permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    },
+                    onSharePdf = { file ->
+                        startActivity(Intent.createChooser(BriefPdfGenerator.share(this@MainActivity, file), "Share brief"))
                     }
                 )
             }
         }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                launch {
-                    while (true) {
-                        model.refreshClock()
-                        delay(60000L - System.currentTimeMillis() % 60000L)
-                    }
-                }
-                model.state.collect { state ->
-                    state.pdf?.let {
-                        model.shared()
-                        startActivity(Intent.createChooser(BriefPdfGenerator.share(this@MainActivity, it), "Share brief"))
-                    }
+                while (true) {
+                    model.refreshClock()
+                    delay(60000L - System.currentTimeMillis() % 60000L)
                 }
             }
         }

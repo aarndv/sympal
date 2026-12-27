@@ -98,6 +98,7 @@ class SymPalViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     fun resetDemoState() = runTask {
+        pendingAdaptation?.cancel()
         demoDayOffsetDays = 0
         db.resetDemoState()
         snapshot(it, "${DemoDiary.episode.patientName} · Day 9", DemoDiary.id)
@@ -141,6 +142,7 @@ class SymPalViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     private fun scheduleAdaptiveQuestions(diary: Diary, todayDate: String, nextDate: String) {
+        pendingAdaptation?.cancel()
         pendingAdaptation = viewModelScope.launch(Dispatchers.IO) {
             val adapted = client().adaptNextDayQuestions(diary, todayDate, nextDate)
             val carried = diary.episode.questionOverrides[todayDate]
@@ -165,8 +167,9 @@ class SymPalViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun hasGroqKey() = (Secrets.read(app, "groq") ?: BuildConfig.GROQ_API_KEY).isNotBlank()
 
-    suspend fun draftDailyQuestions(context: QuestionContext): QuestionDraft =
+    suspend fun draftDailyQuestions(context: QuestionContext): QuestionDraft = withContext(Dispatchers.IO) {
         client().suggestDailyQuestions(context)
+    }
 
     fun updatePlan(plan: CarePlan) = runTask {
         db.updatePlan(it.diary!!.episode.id, plan)

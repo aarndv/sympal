@@ -237,6 +237,7 @@ class GroqClient(private val key: String = BuildConfig.GROQ_API_KEY) {
         val fallback: (Boolean) -> Narrative = { attempted ->
             Narrative(summaryText, if (attempted) "Local summary (AI unavailable)" else "Local summary")
         }
+        if (observations.isEmpty()) return fallback(false)
         return online(fallback) {
             val facts = JSONObject().put("taken", progress.taken).put("due", progress.due)
                 .put("readinessPercent", progress.readiness)

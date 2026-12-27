@@ -36,7 +36,7 @@ fun SymptomTrendChartCard(diary: Diary, throughDate: String) {
     val loggedPoints = remember(diary.days, throughDate) {
         diary.days.filter { it.logDate <= throughDate }.takeLast(10)
     }
-    val modelProducer = remember { CartesianChartModelProducer() }
+    val modelProducer = remember(diary.episode.id) { CartesianChartModelProducer() }
 
     LaunchedEffect(loggedPoints) {
         if (loggedPoints.size > 1) {
@@ -72,7 +72,7 @@ fun SymptomTrendChartCard(diary: Diary, throughDate: String) {
                 val labels = loggedPoints.map { diaryDate(it.logDate, "MMM d") }
                 val description = loggedPoints.joinToString { "${diaryDate(it.logDate)}, severity ${it.symptomSeverity} of 5" }
                 val bottomFormatter = remember(labels) {
-                    CartesianValueFormatter { _, x, _ -> labels.getOrElse(x.toInt()) { "" } }
+                    CartesianValueFormatter { _, x, _ -> labels.getOrElse(x.toInt()) { " " }.ifEmpty { " " } }
                 }
                 val startFormatter = remember {
                     CartesianValueFormatter { _, y, _ -> y.toInt().toString() }
