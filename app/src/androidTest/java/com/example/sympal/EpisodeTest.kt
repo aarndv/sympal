@@ -97,4 +97,39 @@ class EpisodeTest {
             assertNull(db.read(e.id)!!.currentProgress().adherence)
         }
     }
+
+    @Test fun updateDetailsAndTransitionToPostVisit() {
+        DiaryStore(context, null).use { db ->
+            val preProfile = profile.copy(knownTriggers = "", remediesTried = "")
+            db.startDiary(e.copy(mode = Mode.PRE_VISIT, visitQuestions = ""), preProfile, 4)
+            val beforeReadiness = db.read(e.id)!!.progress(e.createdAt).readiness
+            db.updateDetails(e.id, "Should I adjust my sleep schedule?", "Late nights", "Cold compress")
+            val updated = db.read(e.id)!!
+            assertEquals("Should I adjust my sleep schedule?", updated.episode.visitQuestions)
+            assertEquals("Late nights", updated.symptoms.single().knownTriggers)
+            assertEquals("Cold compress", updated.symptoms.single().remediesTried)
+            assertTrue(updated.progress(e.createdAt).readiness > beforeReadiness)
+
+            val plan = CarePlan(
+                instructions = "Take tablet at 08:00 daily",
+                questions = "Did you notice headaches today?",
+                items = listOf(
+                    CareDirective(901, e.id, Category.MEDICATION, "Morning tablet", "08:00",
+                        Polarity.PERFORM, startsOn = "2024-02-28", endsOn = "2024-03-05"),
+                    CareDirective(902, e.id, Category.FOOD_RESTRICTION, "Limit sodium", "",
+                        Polarity.AVOID, "sodium")
+                )
+            )
+            db.transitionToPostVisit(e.id, "2024-03-05", plan)
+            val post = db.read(e.id)!!
+            assertEquals(Mode.POST_VISIT, post.episode.mode)
+            assertEquals("2024-03-05", post.episode.targetVisitDate)
+            assertEquals(1, post.days.size)
+            assertEquals(2, post.directives.size)
+            assertEquals("Late nights", post.symptoms.single().knownTriggers)
+            val (day, actions) = post.checkIn("2024-02-28", 3, mapOf(901L to Answer(Status.TAKEN)), "Feeling better")
+            db.saveDay(day, actions)
+            assertEquals(1, db.read(e.id)!!.progress("2024-02-28").taken)
+        }
+    }
 }

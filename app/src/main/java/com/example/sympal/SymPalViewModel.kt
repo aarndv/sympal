@@ -23,6 +23,7 @@ class SymPalViewModel(private val app: Application) : AndroidViewModel(app) {
     private val current = MutableStateFlow(TestState())
     val state = current.asStateFlow()
     private val taskMutex = Mutex()
+    @Volatile private var pendingAdaptation: Job? = null
     private fun client() = GroqClient(Secrets.read(app, "groq") ?: BuildConfig.GROQ_API_KEY)
 
     init {
@@ -58,7 +59,8 @@ class SymPalViewModel(private val app: Application) : AndroidViewModel(app) {
         val diary = db.read(id) ?: requireNotNull(db.read(Marco.id))
         selection.edit().putLong("id", diary.episode.id).apply()
         val alerts = runCatching { Reminders.refresh(app, db) }
-        return state.copy(diary = diary, progress = diary.currentProgress(), episodes = db.episodes(),
+        return state.copy(diary = diary, progress = diary.currentProgress(), currentDate = localDate(),
+            episodes = db.episodes(),
             message = if (alerts.isSuccess) message else "$message · Check alarm settings",
             pdf = null)
     }
@@ -96,8 +98,24 @@ class SymPalViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     fun resetDemoState() = runTask {
+        demoDayOffsetDays = 0
         db.resetDemoState()
         snapshot(it, "Marco · Day 9", Marco.id)
+    }
+
+    fun simulateNextDay() {
+        viewModelScope.launch {
+            pendingAdaptation?.join()
+            runTask {
+                demoDayOffsetDays += 1
+                snapshot(it, "Simulated next day · ${localDate()}")
+            }
+        }
+    }
+
+    fun resetSimulatedDate() = runTask {
+        demoDayOffsetDays = 0
+        snapshot(it, "Returned to today · ${localDate()}")
     }
 
     fun mockDayTen() = runTask {
@@ -123,14 +141,19 @@ class SymPalViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     private fun scheduleAdaptiveQuestions(diary: Diary, todayDate: String, nextDate: String) {
-        viewModelScope.launch(Dispatchers.IO) {
-            val adapted = client().adaptNextDayQuestions(diary, todayDate, nextDate) ?: return@launch
+        pendingAdaptation = viewModelScope.launch(Dispatchers.IO) {
+            val adapted = client().adaptNextDayQuestions(diary, todayDate, nextDate)
+            val carried = diary.episode.questionOverrides[todayDate]
+            val nextLines = adapted?.questions?.joinToString("\n")
+                ?: carried?.takeIf { diary.episode.questionOverrides[nextDate] == null }
+                ?: return@launch
             taskMutex.withLock {
                 val now = current.value
                 if (now.diary?.episode?.id != diary.episode.id) return@withLock
                 runCatching {
-                    db.setQuestionOverride(diary.episode.id, nextDate, adapted.questions.joinToString("\n"))
-                    current.value = snapshot(now, "Check-in saved · tomorrow's questions updated", diary.episode.id)
+                    db.setQuestionOverride(diary.episode.id, nextDate, nextLines)
+                    val msg = if (adapted != null) "Check-in saved · tomorrow's questions updated" else now.message
+                    current.value = snapshot(now, msg, diary.episode.id)
                 }
             }
         }
@@ -148,6 +171,16 @@ class SymPalViewModel(private val app: Application) : AndroidViewModel(app) {
     fun updatePlan(plan: CarePlan) = runTask {
         db.updatePlan(it.diary!!.episode.id, plan)
         snapshot(it, "Care and questions saved")
+    }
+
+    fun updateDetails(visitQuestions: String, triggers: String, remedies: String) = runTask {
+        db.updateDetails(it.diary!!.episode.id, visitQuestions, triggers, remedies)
+        snapshot(it, "Symptom details saved")
+    }
+
+    fun transitionToPostVisit(targetVisitDate: String, plan: CarePlan) = runTask {
+        db.transitionToPostVisit(it.diary!!.episode.id, targetVisitDate, plan)
+        snapshot(it, "Diary updated for after-visit care")
     }
 
     fun key(value: String) = runTask {

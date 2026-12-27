@@ -202,6 +202,31 @@ class DiaryStore(private val context: Context, private val name: String? = "diar
             arrayOf<Any>(JSONObject(updated).toString(), id))
     }
 
+    fun updateDetails(id: Long, visitQuestions: String, knownTriggers: String, remediesTried: String) =
+        writableDatabase.transaction {
+            val e = episodeById(id)
+            require(e.phase == Phase.ACTIVE && id != Marco.id)
+            execSQL("UPDATE Episode SET visitQuestions=? WHERE id=?", arrayOf<Any>(visitQuestions.trim(), id))
+            execSQL("UPDATE SymptomProfile SET knownTriggers=?, remediesTried=? WHERE episodeId=?",
+                arrayOf<Any>(knownTriggers.trim(), remediesTried.trim(), id))
+        }
+
+    fun transitionToPostVisit(id: Long, targetVisitDate: String, plan: CarePlan) = writableDatabase.transaction {
+        val diary = requireNotNull(read(id))
+        val e = diary.episode
+        require(e.phase == Phase.ACTIVE && e.mode == Mode.PRE_VISIT && id != Marco.id)
+        val minDate = maxOf(e.createdAt, diary.days.lastOrNull()?.logDate ?: e.createdAt)
+        require(targetVisitDate >= minDate) { "Choose a follow-up visit date on or after $minDate." }
+        val updated = e.copy(mode = Mode.POST_VISIT, targetVisitDate = targetVisitDate,
+            instructions = plan.instructions, prompts = plan.questions, questionOverrides = plan.overrides)
+        updated.dates()
+        val items = plan.itemsFor(updated)
+        execSQL("UPDATE Episode SET mode=?, targetVisitDate=?, instructions=?, prompts=?, questionOverrides=? WHERE id=?",
+            arrayOf<Any>(Mode.POST_VISIT.name, targetVisitDate, plan.instructions, plan.questions,
+                JSONObject(plan.overrides).toString(), id))
+        insertCare(id, items)
+    }
+
     fun changePhase(id: Long, phase: Phase) = writableDatabase.transaction {
         val e = episodeById(id)
         require(id != Marco.id)

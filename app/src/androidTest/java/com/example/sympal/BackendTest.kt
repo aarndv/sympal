@@ -67,11 +67,17 @@ class BackendTest {
             .put("When did you notice it today, if at all?"))
         assertTrue(runCatching { client.decodeDailyQuestions(speculative) }.isFailure)
 
-        val noChange = JSONObject().put("shouldUpdate", false).put("questions", JSONArray())
-        assertNull(client.decodeAdaptedQuestions(noChange))
-        val update = JSONObject().put("shouldUpdate", true).put("questions", JSONArray()
-            .put("Did you notice dizziness after lunch today?")
-            .put("When did you notice it today, if at all?"))
-        assertEquals(2, client.decodeAdaptedQuestions(update)!!.questions.size)
+        val active = listOf(
+            "When did you notice it today, if at all?",
+            "Did it happen more than once today?"
+        )
+        val noChange = JSONObject().put("shouldUpdate", false)
+        assertNull(client.decodeAdaptedQuestions(noChange, active))
+        val update = JSONObject().put("shouldUpdate", true)
+            .put("removeQuestions", JSONArray())
+            .put("addQuestions", JSONArray().put("What were you doing when dizziness started today, if at all?"))
+        val merged = client.decodeAdaptedQuestions(update, active)!!.questions
+        assertEquals(3, merged.size)
+        assertTrue(merged.containsAll(active))
     }
 }

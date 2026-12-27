@@ -109,6 +109,7 @@ private fun RadioGroup.index() = indexOfChild(findViewById<View>(checkedRadioBut
 internal fun EditText.value() = text.toString().trim()
 private val scale = (1..5).map { it.toString() }
 private val yesNoQuestion = Regex("^(Did|Was|Were|Have|Has)\\b", RegexOption.IGNORE_CASE)
+private const val NEW_SYMPTOM_KEY = "New symptom today"
 private val symptomExamples = linkedMapOf(
     "Head and face" to listOf("Headache", "Dizziness", "Blurred vision", "Ear pain", "Sore throat"),
     "Chest and breathing" to listOf("Chest pain", "Shortness of breath", "Cough", "Wheezing", "Fast heartbeat"),
@@ -234,7 +235,9 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
             })
         }
         column.heading("SymPal   ·   ${e.patientName}")
-        column.label("${modeLabel(e)}   ·   Visit ${e.targetVisitDate}" + if (active) "" else " · ${e.phase.name.lowercase()}")
+        val simulatedTag = if (demoDayOffsetDays > 0) " · Simulated $date (+${demoDayOffsetDays}d)" else ""
+        column.label("${modeLabel(e)}   ·   Visit ${e.targetVisitDate}" +
+            (if (active) "" else " · ${e.phase.name.lowercase()}") + simulatedTag)
         if (state.message.isNotBlank() && state.message != "Ready") column.label(state.message)
         if (section == 0) {
             column.heading("Daily check-in")
@@ -312,6 +315,23 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
                         }
                     }
                 }
+                if (!demo) button("Continue after your visit") {
+                    val fmt = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+                    val minIso = maxOf(e.createdAt, d.days.lastOrNull()?.logDate ?: e.createdAt)
+                    val initialIso = maxOf(localDate(), e.targetVisitDate, minIso)
+                    val (y, m, day) = initialIso.split("-").map(String::toInt)
+                    DatePickerDialog(host, { _, year, month, dayOfMonth ->
+                        val nextVisit = String.format(java.util.Locale.US, "%04d-%02d-%02d", year, month + 1, dayOfMonth)
+                        val upgraded = e.copy(mode = Mode.POST_VISIT, targetVisitDate = nextVisit)
+                        val editor = PlanEditor(host, model, { upgraded }, d.copy(episode = upgraded))
+                        editor.form.show("After-visit care plan") {
+                            model.transitionToPostVisit(nextVisit, editor.value())
+                        }
+                    }, y, m - 1, day).apply {
+                        datePicker.minDate = fmt.parse(minIso)!!.time
+                        setTitle("Next follow-up visit date")
+                    }.show()
+                }
             }
             if (active && post) {
                 column.action("Edit care and questions", true) {
@@ -333,8 +353,23 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
             d.directives.forEach { column.label("• ${it.label} ${it.scheduleTime}  ·  ${it.startsOn.ifEmpty { e.createdAt }} to ${it.endsOn.ifEmpty { e.targetVisitDate }}") }
             e.questionsOn(date).forEach { column.label("• $it") }
             column.heading("Symptoms")
-            d.symptoms.forEach { column.label("${it.symptomName} since ${it.onsetDate} · ${it.typicalFrequency}") }
-            if (e.visitQuestions.isNotBlank()) column.label(e.visitQuestions)
+            d.symptoms.forEach {
+                column.label("${it.symptomName} since ${it.onsetDate} · ${it.typicalFrequency}")
+                if (it.knownTriggers.isNotBlank()) column.label("Triggers · ${it.knownTriggers}")
+                if (it.remediesTried.isNotBlank()) column.label("Tried · ${it.remediesTried}")
+            }
+            if (e.visitQuestions.isNotBlank()) column.label("Visit questions · ${e.visitQuestions}")
+            if (active && !demo) button("Edit symptom details & visit questions") {
+                val profile = d.symptoms.firstOrNull()
+                with(Form(host)) {
+                    val triggers = field("What seems to bring it on?", profile?.knownTriggers.orEmpty())
+                    val remedies = field("What have you tried?", profile?.remediesTried.orEmpty())
+                    val questions = field("What would you like to ask at your visit?", e.visitQuestions)
+                    show("Symptom details") {
+                        model.updateDetails(questions.value(), triggers.value(), remedies.value())
+                    }
+                }
+            }
         } else if (section == 2) {
             column.heading("Visit brief")
             column.label("One-page A4 clinician brief for ${e.targetVisitDate}")
@@ -356,6 +391,10 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
                 button("Log Mock Day 10 Check-In") { model.mockDayTen() }
                 button("Test Notification Now") { notifyTest(false) }
                 button("Schedule medication test in 1 minute") { notifyTest(true) }
+            }
+            button("Simulate next day (+1 day)") { model.simulateNextDay() }
+            if (demoDayOffsetDays > 0) {
+                button("Reset simulated date (today)") { model.resetSimulatedDate() }
             }
             button("AI API key") {
                 with(Form(host)) {
@@ -437,7 +476,7 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
     private fun intake(current: Episode) {
         val visit = Form(host)
         val symptoms = Form(host)
-        val today = Calendar.getInstance()
+        val today = Calendar.getInstance().apply { timeInMillis = appNowMillis() }
         val start = today.clone() as Calendar
         var appointment: Calendar? = null
         var onset: Calendar? = null
@@ -696,7 +735,7 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
                 Category.EXERCISE, Category.FOOD_RESTRICTION -> Unit
             }
         }
-        val prompts = (d.episode.questionsOn(date) + day?.responses.orEmpty().keys).distinct()
+        val prompts = (d.episode.questionsOn(date) + (day?.responses.orEmpty().keys - NEW_SYMPTOM_KEY)).distinct()
         val responses = mutableMapOf<String, () -> String>()
         prompts.forEach { q ->
             val previousAnswer = day?.responses?.get(q).orEmpty()
@@ -707,10 +746,41 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
                 responses[q] = { quickAnswers.getOrNull(choice.index()).orEmpty() }
             } else {
                 val answer = field(q, previousAnswer).apply {
-                    hint = "A word or short phrase is enough"
+                    hint = if (q.startsWith("When ", ignoreCase = true)) "e.g., This morning, 3:00 PM, or Not today"
+                        else "Type your answer"
                 }
                 responses[q] = { answer.value() }
             }
+        }
+        val previousNewSymptom = day?.responses?.get(NEW_SYMPTOM_KEY).orEmpty()
+        val hasNewSymptom = options("Are you feeling a new symptom today?", listOf("No", "Yes"),
+            if (previousNewSymptom.isNotBlank()) 1 else 0)
+        val newSymptomBox = Form(host, false).apply {
+            visibility = if (previousNewSymptom.isNotBlank()) View.VISIBLE else View.GONE
+        }
+        addView(newSymptomBox)
+        val newSymptomField = newSymptomBox.field("What new symptom are you feeling?", previousNewSymptom).apply {
+            hint = "e.g., dizziness or nausea"
+            setSingleLine()
+        }
+        newSymptomBox.action("Browse examples by area or feeling") {
+            val areas = symptomExamples.keys.toTypedArray()
+            AlertDialog.Builder(host).setTitle("What area or feeling is it related to?").setItems(areas) { _, area ->
+                AlertDialog.Builder(host).setTitle(areas[area])
+                    .setItems(symptomExamples.getValue(areas[area]).toTypedArray()) { _, index ->
+                        val picked = symptomExamples.getValue(areas[area])[index]
+                        val existing = newSymptomField.value()
+                        val updated = if (existing.isBlank()) picked else "$existing, $picked"
+                        newSymptomField.setText(updated)
+                        newSymptomField.setSelection(newSymptomField.text.length)
+                    }.show()
+            }.show()
+        }
+        hasNewSymptom.setOnCheckedChangeListener { _, _ ->
+            newSymptomBox.visibility = if (hasNewSymptom.index() == 1) View.VISIBLE else View.GONE
+        }
+        responses[NEW_SYMPTOM_KEY] = {
+            if (hasNewSymptom.index() == 1) newSymptomField.value() else ""
         }
         val note = field("Note (optional)", day?.anomalyNote.orEmpty())
         show(date) {

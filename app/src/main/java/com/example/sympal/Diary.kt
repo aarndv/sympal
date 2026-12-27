@@ -6,9 +6,11 @@ import java.util.TimeZone
 import kotlin.math.roundToInt
 
 enum class Phase { ACTIVE, COMPLETED, ARCHIVED }
-fun localDate(now: Long = System.currentTimeMillis()) =
+@Volatile var demoDayOffsetDays: Int = 0
+fun appNowMillis(): Long = System.currentTimeMillis() + demoDayOffsetDays * 86400000L
+fun localDate(now: Long = appNowMillis()) =
     SimpleDateFormat("yyyy-MM-dd", Locale.US).format(java.util.Date(now))
-fun localTime(now: Long = System.currentTimeMillis()) =
+fun localTime(now: Long = appNowMillis()) =
     SimpleDateFormat("HH:mm", Locale.US).format(java.util.Date(now))
 fun validTime(time: String) = time.matches(Regex("([01][0-9]|2[0-3]):[0-5][0-9]"))
 fun recordId(): Long = java.util.UUID.randomUUID().mostSignificantBits.ushr(1).coerceAtLeast(1000)

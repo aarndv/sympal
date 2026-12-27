@@ -29,9 +29,62 @@ class DailyQuestionsTest {
     }
 
     @Test fun usesTriggerInOfflineFallbackWhenProvided() {
-        val draft = localDailyQuestions(QuestionContext("Headache", "Daily", "Long shifts", "", "", ""))
+        val draft = localDailyQuestions(QuestionContext("Numb left arm", "Daily", "After lunch", "", "", ""))
         assertEquals(2, draft.questions.size)
-        assertTrue(draft.questions.last().contains("long shifts"))
-        assertTrue(draft.questions.last().startsWith("Did "))
+        assertEquals("When did your numb left arm bother you today, if at all?", draft.questions.first())
+        assertEquals("Did it happen after lunch today?", draft.questions.last())
+    }
+
+    @Test fun mergesQuestionsWithFifoCapOnOpenEnded() {
+        val initial = listOf(
+            "When did your headache bother you today, if at all?",
+            "Did it happen more than once today?"
+        )
+        val day2 = mergeNextDayQuestions(
+            current = initial,
+            remove = emptyList(),
+            add = listOf("What activity were you doing when dizziness started today, if at all?")
+        )
+        assertEquals(3, day2.size)
+        assertTrue(day2.containsAll(initial))
+
+        val day3 = mergeNextDayQuestions(
+            current = day2,
+            remove = emptyList(),
+            add = listOf("When did the neck tension start today, if at all?")
+        )
+        assertEquals(3, day3.size)
+        assertEquals(2, day3.count { !isYesNoQuestion(it) })
+        assertEquals(
+            listOf(
+                "Did it happen more than once today?",
+                "What activity were you doing when dizziness started today, if at all?",
+                "When did the neck tension start today, if at all?"
+            ),
+            day3
+        )
+    }
+
+    @Test fun removesResolvedSymptomQuestionsBeforeFifo() {
+        val current = listOf(
+            "When did your numb left arm bother you today, if at all?",
+            "Did the numbness happen more than once today?",
+            "When did the neck stiffness start today, if at all?"
+        )
+        val updated = mergeNextDayQuestions(
+            current = current,
+            remove = listOf(
+                "When did your numb left arm bother you today, if at all?",
+                "Did the numbness happen more than once today?"
+            ),
+            add = listOf("Did the neck stiffness wake you up last night?")
+        )
+        assertEquals(
+            listOf(
+                "When did the neck stiffness start today, if at all?",
+                "Did the neck stiffness wake you up last night?"
+            ),
+            updated
+        )
     }
 }
