@@ -194,6 +194,14 @@ class DiaryStore(private val context: Context, private val name: String? = "diar
             arrayOf<Any>(plan.instructions, plan.questions, JSONObject(plan.overrides).toString(), id))
     }
 
+    fun setQuestionOverride(id: Long, date: String, questions: String) = writableDatabase.transaction {
+        val e = episodeById(id)
+        require(e.phase == Phase.ACTIVE && date in e.dates())
+        val updated = e.questionOverrides + (date to questions)
+        execSQL("UPDATE Episode SET questionOverrides=? WHERE id=?",
+            arrayOf<Any>(JSONObject(updated).toString(), id))
+    }
+
     fun changePhase(id: Long, phase: Phase) = writableDatabase.transaction {
         val e = episodeById(id)
         require(id != Marco.id)

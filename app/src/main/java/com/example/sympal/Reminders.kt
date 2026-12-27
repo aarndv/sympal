@@ -119,10 +119,15 @@ class ReminderReceiver : BroadcastReceiver() {
             return
         }
         val pending = goAsync()
+        val fired = if (channel == Reminders.UPDATE) {
+            intent.getLongExtra("at", 0).takeIf { time -> time > 0 }
+        } else null
         thread {
             try {
-                DiaryStore(context.applicationContext).use {
-                    Reminders.refresh(context, it, intent.getLongExtra("at", 0).takeIf { time -> time > 0 })
+                runCatching {
+                    DiaryStore(context.applicationContext).use {
+                        Reminders.refresh(context, it, fired)
+                    }
                 }
             } finally {
                 pending.finish()

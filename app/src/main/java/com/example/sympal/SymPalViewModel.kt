@@ -5,6 +5,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 
 data class TestState(
@@ -20,6 +22,7 @@ class SymPalViewModel(private val app: Application) : AndroidViewModel(app) {
     private val selection = app.getSharedPreferences("selection", 0)
     private val current = MutableStateFlow(TestState())
     val state = current.asStateFlow()
+    private val taskMutex = Mutex()
     private fun client() = GroqClient(Secrets.read(app, "groq") ?: BuildConfig.GROQ_API_KEY)
 
     init {
@@ -33,19 +36,20 @@ class SymPalViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     private fun runTask(action: suspend (TestState) -> TestState) {
-        val before = current.value
-        if (before.busy) return
-        current.value = before.copy(busy = true, message = "Working…", pdf = null)
         viewModelScope.launch {
-            current.value = try {
-                withContext(Dispatchers.IO) { action(before) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                val message = if (e is IllegalArgumentException)
-                    "Check the dates, times and care entries for duplicates or missing values."
-                else "Something went wrong. Try again."
-                before.copy(message = message, pdf = null)
+            taskMutex.withLock {
+                val before = current.value
+                current.value = before.copy(busy = true, message = "Working…", pdf = null)
+                current.value = try {
+                    withContext(Dispatchers.IO) { action(before) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    val message = if (e is IllegalArgumentException)
+                        "Check the dates, times and care entries for duplicates or missing values."
+                    else "Something went wrong. Try again."
+                    before.copy(message = message, pdf = null)
+                }
             }
         }
     }
@@ -106,7 +110,30 @@ class SymPalViewModel(private val app: Application) : AndroidViewModel(app) {
         val diary = it.diary!!
         val (day, actions) = diary.checkIn(date, severity, answers, note)
         db.saveDay(day.copy(responses = responses), actions)
-        snapshot(it, "Check-in saved · $date")
+        val saved = snapshot(it, "Check-in saved · $date")
+        val updated = saved.diary
+        if (updated != null && hasGroqKey() && updated.episode.phase == Phase.ACTIVE &&
+            (responses.isNotEmpty() || note.isNotBlank())) {
+            val nextDate = updated.episode.dates().firstOrNull { d -> d > date }
+            if (nextDate != null) {
+                scheduleAdaptiveQuestions(updated, date, nextDate)
+            }
+        }
+        saved
+    }
+
+    private fun scheduleAdaptiveQuestions(diary: Diary, todayDate: String, nextDate: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val adapted = client().adaptNextDayQuestions(diary, todayDate, nextDate) ?: return@launch
+            taskMutex.withLock {
+                val now = current.value
+                if (now.diary?.episode?.id != diary.episode.id) return@withLock
+                runCatching {
+                    db.setQuestionOverride(diary.episode.id, nextDate, adapted.questions.joinToString("\n"))
+                    current.value = snapshot(now, "Check-in saved · tomorrow's questions updated", diary.episode.id)
+                }
+            }
+        }
     }
 
     suspend fun draftCare(notes: String): Draft = withContext(Dispatchers.IO) {

@@ -14,4 +14,16 @@ class ReportObservationsTest {
         val summary = GroqClient("").summarize(diary, diary.progress(day.logDate))
         assertTrue(summary.text.contains("Yes (Did it happen after work?)"))
     }
+
+    @Test fun localSummaryCoversMultipleRecentObservations() = runBlocking {
+        val day1 = DailyLog(101, Marco.id, "2026-12-20", 4, Delta.UNCHANGED, "Morning tension",
+            responses = mapOf("Did it happen after work?" to "Yes"))
+        val day2 = DailyLog(102, Marco.id, "2026-12-21", 3, Delta.BETTER, "Better after rest",
+            responses = mapOf("When did you notice headache today, if at all?" to "Evening"))
+        val diary = Diary(Marco.episode, emptyList(), Marco.directives, listOf(day1, day2), emptyList())
+        val summary = GroqClient("").summarize(diary, diary.progress(day2.logDate))
+        assertTrue(summary.text.contains("2026-12-20"))
+        assertTrue(summary.text.contains("2026-12-21"))
+        assertTrue(summary.text.contains("Evening"))
+    }
 }

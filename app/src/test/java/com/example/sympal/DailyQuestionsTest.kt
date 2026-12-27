@@ -27,4 +27,11 @@ class DailyQuestionsTest {
             written.joinToString("\n")))
         assertEquals(written, draft.questions)
     }
+
+    @Test fun usesTriggerInOfflineFallbackWhenProvided() {
+        val draft = localDailyQuestions(QuestionContext("Headache", "Daily", "Long shifts", "", "", ""))
+        assertEquals(2, draft.questions.size)
+        assertTrue(draft.questions.last().contains("long shifts"))
+        assertTrue(draft.questions.last().startsWith("Did "))
+    }
 }

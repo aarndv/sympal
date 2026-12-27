@@ -119,15 +119,17 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
         addView(column)
     }
     private val checkInButton = TextView(host).apply {
-        text = "+"
-        textSize = 36f
+        text = "+ Check in"
+        textSize = 17f
+        setTypeface(typeface, android.graphics.Typeface.BOLD)
         gravity = android.view.Gravity.CENTER
         setTextColor(android.graphics.Color.WHITE)
+        setPadding(dp(24), dp(10), dp(24), dp(10))
         contentDescription = "Check in"
         background = android.graphics.drawable.RippleDrawable(
             android.content.res.ColorStateList.valueOf(0x33ffffff),
             android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.OVAL
+                cornerRadius = dp(28).toFloat()
                 setColor(0xff14675e.toInt())
             }, null
         )
@@ -141,7 +143,7 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
     init {
         orientation = VERTICAL
         addView(content, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
-        addView(checkInButton, LayoutParams(dp(76), dp(76)).apply {
+        addView(checkInButton, LayoutParams(LayoutParams.WRAP_CONTENT, dp(52)).apply {
             gravity = android.view.Gravity.CENTER_HORIZONTAL
             bottomMargin = dp(8)
         })
@@ -229,6 +231,15 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
             column.heading("Daily check-in")
             column.label("${d.days.size} of ${p.map.size} days logged   ·   ${p.readiness}% follow-up readiness")
             if (post) column.label("${p.taken} of ${p.due} doses taken")
+            if (active && post && date == e.createdAt) {
+                val todayLog = d.days.find { it.logDate == date }
+                val hasMedsToday = d.directives.any { it.category == Category.MEDICATION && it.applies(date) }
+                val loggedMeds = d.entries.count { it.dailyLogId == todayLog?.id && it.status != Status.UNLOGGED }
+                if (todayLog != null && hasMedsToday && loggedMeds == 0 &&
+                    todayLog.responses.isEmpty() && todayLog.anomalyNote.isNullOrBlank()) {
+                    column.label("Baseline logged · tap + Check in to record today's doses.")
+                }
+            }
             if (post) {
                 val guidance = d.directives.filter { it.applies(date) &&
                     it.category in listOf(Category.FOOD_RESTRICTION, Category.EXERCISE) }
@@ -516,7 +527,12 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
         val questions = details.field("What would you like to ask at your visit?").apply {
             hint = "e.g., Does sleep affect my headaches?"
         }
-        extra.setOnCheckedChangeListener { _, checked -> details.visibility = if (checked) View.VISIBLE else View.GONE }
+        extra.setOnCheckedChangeListener { _, checked ->
+            details.visibility = if (checked) View.VISIBLE else View.GONE
+            val hasDetails = listOf(triggers, remedies, questions).any { it.value().isNotBlank() }
+            extra.text = if (!checked && hasDetails) "Add details for your doctor (entered)"
+                else "Add details for your doctor (optional)"
+        }
 
         fun post() = purpose.index() == 1
         val editor = PlanEditor(host, model, {
@@ -575,7 +591,6 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
                     hint(ex.message.orEmpty())
                 }
             } else {
-                fun EditText.optional() = if (extra.isChecked) value() else ""
                 when {
                     symptom.value().isBlank() -> { symptom.error = "Tell us what you're feeling."; symptom.requestFocus() }
                     onset == null -> onsetButton.performClick()
@@ -592,8 +607,8 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
                             section = 0
                             val loading = loadingScreen("Creating your personalized diary…")
                             model.create(name.value(), Mode.entries[purpose.index()], start.iso(),
-                                appointment!!.iso(), questions.optional(), symptom.value(), onset!!.iso(),
-                                frequency.value(), triggers.optional(), remedies.optional(),
+                                appointment!!.iso(), questions.value(), symptom.value(), onset!!.iso(),
+                                frequency.value(), triggers.value(), remedies.value(),
                                 severity.index() + 1, finalPlan)
                             dialog.dismiss()
                             host.lifecycleScope.launch {
@@ -605,7 +620,7 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
                             finishIntake(plan)
                         } else {
                             val context = QuestionContext(symptom.value(), frequency.value(),
-                                triggers.optional(), remedies.optional(), questions.optional(), plan.questions)
+                                triggers.value(), remedies.value(), questions.value(), plan.questions)
                             tailorDailyQuestions(context) { lines ->
                                 finishIntake(plan.copy(questions = lines))
                             }
