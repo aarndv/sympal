@@ -47,7 +47,7 @@ internal fun PlanTab(
                         Category.MEDICATION -> DiaryRow(Icons.Rounded.Medication, item.label, "${diaryTime(item.scheduleTime)} · $range")
                         Category.FOOD_RESTRICTION -> {
                             val examples = catalog[item.foodCatalogKey].orEmpty()
-                            val detail = if (examples.isEmpty()) range else "e.g. ${examples.joinToString(", ")} · $range"
+                            val detail = if (examples.isEmpty()) range else "$range\ne.g. ${examples.joinToString(", ")}"
                             DiaryRow(Icons.Rounded.Restaurant, item.label, detail, SymPalAmberSoft, SymPalAmber)
                         }
                         Category.EXERCISE -> DiaryRow(Icons.AutoMirrored.Rounded.DirectionsWalk, item.label, range, SymPalMint, SymPalTeal)
