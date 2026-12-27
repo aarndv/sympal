@@ -4,7 +4,7 @@
 
 > **Disclaimer:** Sympal is a personal health-journaling companion—it does not diagnose, prescribe, or replace or override your doctor’s medical advice.
 
-[![Download v1.0.0-beta.1 APK](https://img.shields.io/badge/Download-v1.0.0--beta.1%20APK-095D7E?style=for-the-badge)](https://github.com/aarndv/sympal/releases/tag/v1.0.0-beta.1)
+[![Download v1.0.0-beta.2 APK](https://img.shields.io/badge/Download-v1.0.0--beta.2%20APK-095D7E?style=for-the-badge)](https://github.com/aarndv/sympal/releases/tag/v1.0.0-beta.2)
 [![License: MIT](https://img.shields.io/badge/License-MIT-14967F?style=for-the-badge)](LICENSE)
 
 ---
@@ -51,7 +51,7 @@
 
 ## Download & Install
 
-1. Download the latest **`SymPal-v1.0.0-beta.1.apk`** from [GitHub Releases](https://github.com/aarndv/sympal/releases/tag/v1.0.0-beta.1).
+1. Download the latest **`Sympal-v1.0.0-beta.2.apk`** from [GitHub Releases](https://github.com/aarndv/sympal/releases/tag/v1.0.0-beta.2).
 2. Open the APK on your Android device (Android 7.0 / API 24 or newer) and allow installation from your browser/files app if prompted.
 
 ## Build from Source

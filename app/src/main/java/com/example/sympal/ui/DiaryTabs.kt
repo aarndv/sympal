@@ -10,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import com.example.sympal.*
 import com.example.sympal.ui.theme.*
@@ -173,6 +174,7 @@ internal fun MoreTab(
 ) {
     var pendingPhase by remember(episode.id) { mutableStateOf<Phase?>(null) }
     var showAdvanced by remember { mutableStateOf(demoDayOffsetDays > 0) }
+    val uriHandler = LocalUriHandler.current
     Text("Diaries & settings", style = MaterialTheme.typography.headlineMedium)
     Button(onClick = onStartNew, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
         Icon(Icons.Rounded.Add, null)
@@ -183,7 +185,6 @@ internal fun MoreTab(
         DiaryRow(Icons.Rounded.SwapHoriz, "Switch diary", "View all diaries and archives", Color.Transparent, SymPalOcean, onClick = onSwitchDiary)
         if (!demo) {
             HorizontalDivider()
-            Text(episode.patientName, style = MaterialTheme.typography.titleMedium)
             if (active) DiaryRow(Icons.Rounded.TaskAlt, "Complete diary", container = Color.Transparent) { pendingPhase = Phase.COMPLETED }
             if (episode.phase != Phase.ARCHIVED) DiaryRow(Icons.Rounded.Archive, "Archive diary", container = Color.Transparent) { pendingPhase = Phase.ARCHIVED }
             if (!active) DiaryRow(Icons.Rounded.Unarchive, "Reopen diary", container = Color.Transparent) { onPhase(Phase.ACTIVE) }
@@ -216,6 +217,15 @@ internal fun MoreTab(
             "Version ${BuildConfig.VERSION_NAME} · Offline-first health diary",
             Color.Transparent,
             SymPalOcean
+        )
+        HorizontalDivider()
+        DiaryRow(
+            Icons.Rounded.StarOutline,
+            "Give us a star on GitHub",
+            "github.com/aarndv/sympal",
+            Color.Transparent,
+            SymPalAmber,
+            onClick = { runCatching { uriHandler.openUri("https://github.com/aarndv/sympal") } }
         )
     }
     DiaryCard {
