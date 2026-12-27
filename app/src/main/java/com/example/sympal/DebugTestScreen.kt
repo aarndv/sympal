@@ -96,6 +96,15 @@ internal class Form(val host: MainActivity, padded: Boolean = true) : LinearLayo
     }
 }
 
+internal fun confirmQuestionEdit(host: MainActivity, onContinue: () -> Unit) {
+    AlertDialog.Builder(host)
+        .setTitle("Before you edit questions")
+        .setMessage("Daily questions are for recording what happened and when to share at your next visit—not for diagnosing or replacing medical advice. Keep them short (2–3 factual questions), unless your doctor asked you to track something specific.")
+        .setPositiveButton("Continue") { _, _ -> onContinue() }
+        .setNegativeButton("Cancel", null)
+        .show()
+}
+
 private fun RadioGroup.index() = indexOfChild(findViewById<View>(checkedRadioButtonId))
 internal fun EditText.value() = text.toString().trim()
 private val scale = (1..5).map { it.toString() }
@@ -296,9 +305,11 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
             }
             if (active && !post) {
                 column.action("Edit daily questions", true) {
-                    with(Form(host)) {
-                        val input = field("Every day · one question per line", e.prompts)
-                        show("Daily questions") { model.updatePlan(CarePlan(questions = input.value())) }
+                    confirmQuestionEdit(host) {
+                        with(Form(host)) {
+                            val input = field("Every day · one question per line", e.prompts)
+                            show("Daily questions") { model.updatePlan(CarePlan(questions = input.value())) }
+                        }
                     }
                 }
             }

@@ -37,12 +37,15 @@ internal class PlanEditor(
             }.show()
         }
         form.heading("Check-in questions")
+        form.label("For your own visit notes — keep 2–3 short, factual questions about what you noticed.")
         questions = form.field("Every day · one question per line", diary?.episode?.prompts.orEmpty())
         questions.hint = "Did you feel dizzy today?"
         form.addView(exceptions)
         form.action("+ Customize questions for a date") {
-            val e = episode()
-            chooseDate(e.createdAt, e.targetVisitDate, localDate().coerceIn(e.createdAt, e.targetVisitDate)) { customize(it) }
+            confirmQuestionEdit(host) {
+                val e = episode()
+                chooseDate(e.createdAt, e.targetVisitDate, localDate().coerceIn(e.createdAt, e.targetVisitDate)) { customize(it) }
+            }
         }
         parse.setOnClickListener {
             val input = notes.value()
@@ -116,7 +119,9 @@ internal class PlanEditor(
         }
         exceptions.removeAllViews()
         overrides.toSortedMap().forEach { (date, value) ->
-            exceptions.action("$date · ${value.ifBlank { "Skip questions" }}") { customize(date) }
+            exceptions.action("$date · ${value.ifBlank { "Skip questions" }}") {
+                confirmQuestionEdit(host) { customize(date) }
+            }
         }
     }
 
