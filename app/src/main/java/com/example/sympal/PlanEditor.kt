@@ -28,7 +28,7 @@ internal class PlanEditor(
 
     init {
         notes.hint = "Type or paste what your doctor wrote"
-        val parse = form.action("Suggest care and questions with Groq") {}
+        val parse = form.action("Suggest care and questions with AI") {}
         form.heading("Daily care")
         form.addView(rows)
         form.action("+ Add medicine, activity or food restriction") {
@@ -50,8 +50,8 @@ internal class PlanEditor(
                 notes.error = "Enter up to 4,000 characters of instructions."
                 return@setOnClickListener
             }
-            AlertDialog.Builder(host).setMessage("Send these instructions to Groq for a draft you can review?")
-                .setNegativeButton("Cancel", null).setPositiveButton("Send") { _, _ ->
+            AlertDialog.Builder(host).setMessage("Use artificial intelligence to turn these instructions into a draft you can review?")
+                .setNegativeButton("Cancel", null).setPositiveButton("Use AI") { _, _ ->
                     host.lifecycleScope.launch {
                         parsing = true
                         parse.isEnabled = false
@@ -62,7 +62,7 @@ internal class PlanEditor(
                         } finally {
                             parsing = false
                             parse.isEnabled = true
-                            parse.text = "Suggest care and questions with Groq"
+                            parse.text = "Suggest care and questions with AI"
                         }
                     }
                 }.show()

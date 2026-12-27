@@ -44,7 +44,7 @@ class SymPalViewModel(private val app: Application) : AndroidViewModel(app) {
             } catch (e: Exception) {
                 val message = if (e is IllegalArgumentException)
                     "Check the dates, times and care entries for duplicates or missing values."
-                else "Action failed (${e.javaClass.simpleName}). Try again."
+                else "Something went wrong. Try again."
                 before.copy(message = message, pdf = null)
             }
         }
@@ -66,7 +66,7 @@ class SymPalViewModel(private val app: Application) : AndroidViewModel(app) {
         current.value = before.copy(progress = progress, currentDate = localDate())
     }
 
-    fun open(id: Long) = runTask { snapshot(it, "Episode opened", id) }
+    fun open(id: Long) = runTask { snapshot(it, "Diary opened", id) }
 
     fun create(name: String, mode: Mode, start: String, end: String, questions: String,
                symptom: String, onset: String, frequency: String, triggers: String, remedies: String,
@@ -83,7 +83,7 @@ class SymPalViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun phase(phase: Phase) = runTask {
         db.changePhase(it.diary!!.episode.id, phase)
-        snapshot(it, "Episode ${phase.name.lowercase()}")
+        snapshot(it, "Diary ${phase.name.lowercase()}")
     }
 
     fun reminders(time: String?) = runTask {
@@ -113,6 +113,11 @@ class SymPalViewModel(private val app: Application) : AndroidViewModel(app) {
         client().parse(notes, state.value.catalog, 0)
     }
 
+    fun hasGroqKey() = (Secrets.read(app, "groq") ?: BuildConfig.GROQ_API_KEY).isNotBlank()
+
+    suspend fun draftDailyQuestions(context: QuestionContext): QuestionDraft =
+        client().suggestDailyQuestions(context)
+
     fun updatePlan(plan: CarePlan) = runTask {
         db.updatePlan(it.diary!!.episode.id, plan)
         snapshot(it, "Care and questions saved")
@@ -121,7 +126,7 @@ class SymPalViewModel(private val app: Application) : AndroidViewModel(app) {
     fun key(value: String) = runTask {
         require(value.isBlank() || value.matches(Regex("gsk_[A-Za-z0-9_-]+")))
         Secrets.save(app, "groq", value)
-        it.copy(message = "Groq settings saved")
+        it.copy(message = "AI settings saved")
     }
 
     fun export(online: Boolean) = runTask {

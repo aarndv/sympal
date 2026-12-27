@@ -73,6 +73,19 @@ data class DirectiveLog(val id: Long, val dailyLogId: Long, val directiveId: Lon
 data class Diary(val episode: Episode, val symptoms: List<SymptomProfile>,
     val directives: List<CareDirective>, val days: List<DailyLog>, val entries: List<DirectiveLog>)
 
+fun Diary.reportedObservations(): List<String> = days.sortedBy { it.logDate }.flatMap { day ->
+    buildList {
+        day.anomalyNote?.trim()?.takeIf { it.isNotEmpty() }?.let {
+            add("${day.logDate} · Note: ${it.take(180)}")
+        }
+        day.responses.toSortedMap().forEach { (question, answer) ->
+            if (answer.isNotBlank()) {
+                add("${day.logDate} · ${question.take(100)} Answer: ${answer.trim().take(120)}")
+            }
+        }
+    }
+}
+
 data class Progress(val taken: Int, val due: Int, val readiness: Int,
     val map: Map<String, DayStatus>) {
     val adherence = if (due == 0) null else (100.0 * taken / due).roundToInt()

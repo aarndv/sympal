@@ -30,7 +30,7 @@ class MainActivity : ComponentActivity() {
         val time = requestedTime
         requestedTime = null
         if (it && time != null) model.reminders(time)
-        else if (it) notifyTest() else toast("Allow notifications in Settings to run this test.")
+        else if (it) notifyTest() else toast("Allow notifications in Settings to receive reminders.")
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

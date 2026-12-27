@@ -10,11 +10,11 @@ Choose **Start a new diary**. Enter your name, choose whether you’re preparing
 
 Tap **Next**. If the calendar opens, confirm the visit date to continue. For a post-visit diary, enter your doctor's instructions in **Your care plan**. You can add medicines, activities and food restrictions manually or review suggestions from Groq. Set the first and last day for each instruction. Choose the same date twice for a single day.
 
-Enter one daily question per line. **Customize questions for a date** replaces the usual questions on that day. You can revisit these settings in **Plan**. **Reminders** enables the medication schedule and a daily check-in time. Android may delay delivery.
+Enter one daily question per line. **Customize questions for a date** replaces the usual questions on that day. **Reminders** enables the medication schedule and a daily check-in time. Android may delay delivery.
 
-The last step asks about your symptom, when it began, how often it happens and how strong it feels. **Add details for your doctor** lets you include triggers, remedies and questions for the visit. Tap **Start diary** to save. **Today** contains check-ins and diary switching. **More** contains PDF export, diary management and demo tools.
+The last step asks what you are feeling, when it began, how often it happens and how strong it feels. You can describe it in your own words or browse examples by body area and feeling. **Add details for your doctor** lets you include triggers, remedies and a question for the visit. Tap **Start diary** to review two short daily questions tailored to those details. You can use local questions or choose Groq suggestions when a key is available. **Plan** lets you edit or tailor the questions later. **Today** contains check-ins and diary switching. **More** contains PDF export, diary management and demo tools.
 
-The large **+** above the bottom tabs opens the current day's check-in. Choose a severity and tap the outcomes for doses taken or skipped. **Later** keeps a dose unlogged. Notes are optional. Saving works offline. The **Today** tab shows food guidance and planned activity as reminders for post-visit diaries. **Set daily alert** opens a time picker for a daily notification. Use **History and earlier dates** to review or correct a day.
+The large **+** above the bottom tabs opens the current day's check-in. Choose a severity and tap the outcomes for doses taken or skipped. **Later** keeps a dose unlogged. Daily questions accept a quick Yes/No choice or a short answer; their dated responses contribute to the clinician brief. Notes are optional. Saving works offline. The **Today** tab shows food guidance and planned activity as reminders for post-visit diaries. **Set daily alert** opens a time picker for a daily notification. Use **History and earlier dates** to review or correct a day.
 
 Completing or archiving a diary pauses reminders and makes the entries read-only. Reopen it to resume editing. A new visit can have its own episode.
 
@@ -35,7 +35,7 @@ Readiness counts five symptom details, one check-in per day and one record per s
 
 Use **Personal Groq key** to store a key on this device. Release builds use the personal key. For development, the debug build can also read `GROQ_API_KEY` from local.properties. Keep that file and any debug APK containing the key private.
 
-The parser sends the entered instructions to Groq. **Generate & share PDF** uses a local summary. **Share PDF with Groq summary** asks before sending calculated totals and dated notes. Use sample data for testing.
+The care parser sends entered doctor instructions to Groq after you choose **Send**. Tailored question suggestions send the symptom details and questions you entered after you choose **Suggest with Groq**. **Generate & share PDF** uses a local summary. **Share PDF with Groq summary** asks before sending calculated totals and dated notes. Use sample data for testing.
 
 ## Local storage
 

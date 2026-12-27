@@ -4,6 +4,7 @@ import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
@@ -53,5 +54,17 @@ class BackendTest {
         assertEquals(Polarity.AVOID, client.decode(response, notes, catalog.keys, 1).directives.single().polarity)
         item.put("foodCatalogKey", "unknown")
         assertTrue(runCatching { client.decode(response, notes, catalog.keys, 1) }.isFailure)
+    }
+
+    @Test fun dailyQuestionGuardrails() {
+        val client = GroqClient("")
+        val safe = JSONObject().put("questions", JSONArray()
+            .put("Did you notice a headache after work today?")
+            .put("When did you notice it today, if at all?"))
+        assertEquals(2, client.decodeDailyQuestions(safe).questions.size)
+        val speculative = JSONObject().put("questions", JSONArray()
+            .put("Did poor sleep affect your headache today?")
+            .put("When did you notice it today, if at all?"))
+        assertTrue(runCatching { client.decodeDailyQuestions(speculative) }.isFailure)
     }
 }

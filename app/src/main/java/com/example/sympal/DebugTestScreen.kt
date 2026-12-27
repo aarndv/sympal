@@ -2,6 +2,7 @@ package com.example.sympal
 
 import android.app.AlertDialog
 import android.app.DatePickerDialog
+import android.app.Dialog
 import android.app.TimePickerDialog
 import android.view.inputmethod.InputMethodManager
 import java.util.Calendar
@@ -9,6 +10,9 @@ import java.text.DateFormat
 import android.text.InputType
 import android.view.View
 import android.widget.*
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 
 internal class Form(val host: MainActivity, padded: Boolean = true) : LinearLayout(host) {
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
@@ -95,6 +99,17 @@ internal class Form(val host: MainActivity, padded: Boolean = true) : LinearLayo
 private fun RadioGroup.index() = indexOfChild(findViewById<View>(checkedRadioButtonId))
 internal fun EditText.value() = text.toString().trim()
 private val scale = (1..5).map { it.toString() }
+private val yesNoQuestion = Regex("^(Did|Was|Were|Have|Has)\\b", RegexOption.IGNORE_CASE)
+private val symptomExamples = linkedMapOf(
+    "Head and face" to listOf("Headache", "Dizziness", "Blurred vision", "Ear pain", "Sore throat"),
+    "Chest and breathing" to listOf("Chest pain", "Shortness of breath", "Cough", "Wheezing", "Fast heartbeat"),
+    "Stomach and digestion" to listOf("Stomach pain", "Nausea", "Vomiting", "Diarrhea", "Constipation", "Loss of appetite"),
+    "Back, muscles, and joints" to listOf("Back pain", "Joint pain", "Muscle aches", "Stiffness", "Swelling"),
+    "Skin" to listOf("Itching", "Rash", "Redness", "Dry skin"),
+    "Whole body and energy" to listOf("Fever", "Feeling tired", "Chills", "Weakness", "Fainting"),
+    "Mood and sleep" to listOf("Trouble sleeping", "Feeling anxious", "Low mood", "Difficulty concentrating"),
+    "Urinary" to listOf("Pain when urinating", "Frequent urination", "Lower belly pain")
+)
 
 class DebugTestScreen(private val host: MainActivity, private val model: SymPalViewModel,
                       private val notifyTest: (Boolean) -> Unit) : LinearLayout(host) {
@@ -136,6 +151,23 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
     private var section = 0
     private fun button(label: String, action: () -> Unit) { column.action(label, click = action) }
     private fun modeLabel(e: Episode) = if (e.mode == Mode.POST_VISIT) "After visit" else "Before visit"
+    private fun dayStatusLabel(status: DayStatus?) = when (status) {
+        DayStatus.COMPLETE -> "Complete"
+        DayStatus.PARTIAL_OR_SKIPPED_WITH_REASON -> "Partial"
+        DayStatus.UNLOGGED, null -> "Unlogged"
+    }
+    private fun deltaLabel(delta: Delta) = when (delta) {
+        Delta.BETTER -> "Better"
+        Delta.UNCHANGED -> "Unchanged"
+        Delta.WORSE -> "Worse"
+    }
+    private fun entryStatusLabel(status: Status) = when (status) {
+        Status.TAKEN -> "Taken"
+        Status.SKIPPED -> "Skipped"
+        Status.UNLOGGED -> "Unlogged"
+        Status.LOGGED_EXCEPTION -> "Exception"
+        Status.DONE -> "Done"
+    }
     private fun careReminder(title: String, detail: String, food: Boolean) {
         val card = TextView(host).apply {
             text = "$title\n$detail"
@@ -173,7 +205,7 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
         checkInButton.setOnClickListener { checkIn(d, date) }
         navigation.visibility = VISIBLE
         navigation.removeAllViews()
-        listOf("Today", "Plan", "More").forEachIndexed { i, title ->
+        listOf("Today", "Plan", "Brief", "More").forEachIndexed { i, title ->
             val tab = Button(host).apply {
                 text = title
                 isAllCaps = false
@@ -195,7 +227,7 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
         if (state.message.isNotBlank() && state.message != "Ready") column.label(state.message)
         if (section == 0) {
             column.heading("Daily check-in")
-            column.label("${d.days.size} of ${p.map.size} days logged   ·   ${p.readiness}% ready")
+            column.label("${d.days.size} of ${p.map.size} days logged   ·   ${p.readiness}% follow-up readiness")
             if (post) column.label("${p.taken} of ${p.due} doses taken")
             if (post) {
                 val guidance = d.directives.filter { it.applies(date) &&
@@ -229,7 +261,7 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
                 val dates = e.dates().filter { it <= date }.reversed()
                 val labels = dates.map { day ->
                     val log = rows[day]
-                    "$day · " + if (log == null) "Unlogged" else "${log.symptomSeverity}/5 · ${p.map[day]}"
+                    "$day · " + if (log == null) "Unlogged" else "${log.symptomSeverity}/5 · ${dayStatusLabel(p.map[day])}"
                 }
                 AlertDialog.Builder(host).setTitle("History").setItems(labels.toTypedArray()) { _, i ->
                     if (active) checkIn(d, dates[i]) else details(d, rows[dates[i]])
@@ -237,12 +269,20 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
             }
             column.heading("Diaries")
             button("Start a new diary") { intake(e) }
-            button("Switch episode or review archive") {
+            button("Switch diary or review archive") {
                 val labels = state.episodes.map { "${it.patientName} · ${modeLabel(it)} · ${it.createdAt} · ${it.phase.name.lowercase()}" }
                 AlertDialog.Builder(host).setItems(labels.toTypedArray()) { _, i -> section = 0; model.open(state.episodes[i].id) }.show()
             }
         } else if (section == 1) {
             column.heading("Care and daily questions")
+            if (active) button("Tailor daily questions") {
+                d.symptoms.firstOrNull()?.let { profile ->
+                    tailorDailyQuestions(QuestionContext(profile.symptomName, profile.typicalFrequency,
+                        profile.knownTriggers, profile.remediesTried, e.visitQuestions, e.prompts)) { lines ->
+                        model.updatePlan(CarePlan(e.instructions, lines, e.questionOverrides, d.directives))
+                    }
+                }
+            }
             if (active && !post) {
                 column.action("Edit daily questions", true) {
                     with(Form(host)) {
@@ -273,33 +313,103 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
             column.heading("Symptoms")
             d.symptoms.forEach { column.label("${it.symptomName} since ${it.onsetDate} · ${it.typicalFrequency}") }
             if (e.visitQuestions.isNotBlank()) column.label(e.visitQuestions)
-        } else {
+        } else if (section == 2) {
             column.heading("Visit brief")
-            button("Generate & share PDF") { model.export(false) }
-            button("Share PDF with Groq summary") {
-                AlertDialog.Builder(host).setMessage("Send totals and dated notes to Groq for a draft summary?")
-                    .setPositiveButton("Send") { _, _ -> model.export(true) }.setNegativeButton("Cancel", null).show()
+            column.label("One-page A4 clinician brief for ${e.targetVisitDate}")
+            column.label("${d.days.size} of ${p.map.size} days logged   ·   ${p.readiness}% follow-up readiness")
+            if (post) column.label("${p.taken} of ${p.due} doses taken")
+            column.action("Generate & share PDF", true) { model.export(false) }
+            button("Share PDF with AI summary") {
+                AlertDialog.Builder(host).setMessage("Use artificial intelligence to draft a short summary from your totals and dated notes?")
+                    .setPositiveButton("Use AI") { _, _ -> model.export(true) }.setNegativeButton("Cancel", null).show()
             }
+        } else {
             column.heading(if (demo) "Demo tools" else "Manage diary")
             if (!demo) {
-                if (active) button("Complete episode") { model.phase(Phase.COMPLETED) }
-                if (e.phase != Phase.ARCHIVED) button("Archive episode") { model.phase(Phase.ARCHIVED) }
-                if (!active) button("Reopen episode") { model.phase(Phase.ACTIVE) }
+                if (active) button("Complete diary") { model.phase(Phase.COMPLETED) }
+                if (e.phase != Phase.ARCHIVED) button("Archive diary") { model.phase(Phase.ARCHIVED) }
+                if (!active) button("Reopen diary") { model.phase(Phase.ACTIVE) }
             } else {
                 button("Reset Marco Seed (Day 9)") { model.resetDemoState() }
                 button("Log Mock Day 10 Check-In") { model.mockDayTen() }
                 button("Test Notification Now") { notifyTest(false) }
                 button("Schedule medication test in 1 minute") { notifyTest(true) }
             }
-            button("Personal Groq key") {
+            button("AI API key") {
                 with(Form(host)) {
-                    val key = field("Key for this device. Clear to reset.")
+                    val key = field("API key for this device. Clear to reset.")
                     key.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-                    show("Groq") { model.key(key.value()) }
+                    show("AI settings") { model.key(key.value()) }
                 }
             }
         }
         content.scrollTo(0, 0)
+    }
+
+    private fun loadingScreen(message: String): Dialog {
+        val panel = LinearLayout(host).apply {
+            orientation = VERTICAL
+            gravity = android.view.Gravity.CENTER
+            setBackgroundColor(android.graphics.Color.WHITE)
+            addView(ProgressBar(host), LayoutParams(dp(44), dp(44)).apply {
+                gravity = android.view.Gravity.CENTER_HORIZONTAL
+            })
+            addView(TextView(host).apply {
+                text = message
+                textSize = 20f
+                gravity = android.view.Gravity.CENTER
+                setTextColor(0xff153c3a.toInt())
+            }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(24)
+                marginStart = dp(24)
+                marginEnd = dp(24)
+            })
+        }
+        return Dialog(host, android.R.style.Theme_Material_Light_NoActionBar_Fullscreen).apply {
+            setContentView(panel)
+            setCancelable(false)
+            window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+            show()
+        }
+    }
+
+    private fun tailorDailyQuestions(context: QuestionContext, onUse: (String) -> Unit) {
+        fun review(draft: QuestionDraft) {
+            with(Form(host)) {
+                label("${draft.source} · These questions appear in each daily check-in.")
+                val fields = draft.questions.mapIndexed { index, question ->
+                    field("Question ${index + 1}", question)
+                }
+                show("Review daily questions", "Use questions") {
+                    val selected = fields.map { it.value() }
+                    require(selected.size in 2..3 && selected.distinct().size == selected.size &&
+                        selected.all { it.length in 3..120 }) {
+                        "Keep two or three short, different daily questions."
+                    }
+                    onUse(selected.joinToString("\n"))
+                }
+            }
+        }
+        if (!model.hasGroqKey()) {
+            review(localDailyQuestions(context))
+            return
+        }
+        AlertDialog.Builder(host).setTitle("Customize daily check-in")
+            .setMessage("Use artificial intelligence to suggest two short daily check-in questions from your symptom details and visit questions? You can review and edit them before saving.")
+            .setPositiveButton("Use AI") { _, _ ->
+                val loading = loadingScreen("Personalizing your daily check-in…")
+                host.lifecycleScope.launch {
+                    try {
+                        val draft = model.draftDailyQuestions(context)
+                        loading.dismiss()
+                        if (!host.isFinishing) review(draft)
+                    } finally {
+                        loading.dismiss()
+                    }
+                }
+            }
+            .setNegativeButton("Use standard questions") { _, _ -> review(localDailyQuestions(context)) }
+            .show()
     }
 
     private fun intake(current: Episode) {
@@ -355,33 +465,25 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
             }
         }
 
-        // Presets cover common answers while keeping free text available.
-        fun Form.answer(title: String, prompt: String, choices: List<String>): () -> String {
-            label(title)
-            val menu = pick(listOf(prompt) + choices + "Other")
-            val custom = EditText(host).apply {
-                hint = "Type your answer"
-                visibility = View.GONE
-                isSaveEnabled = false
-                setSingleLine()
-            }
-            addView(custom)
-            menu.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-                override fun onNothingSelected(parent: AdapterView<*>?) = Unit
-                override fun onItemSelected(parent: AdapterView<*>?, v: View?, pos: Int, id: Long) {
-                    custom.visibility = if (pos == menu.count - 1) View.VISIBLE else View.GONE
-                }
-            }
-            return {
-                when (menu.selectedItemPosition) {
-                    0 -> ""
-                    menu.count - 1 -> custom.value()
-                    else -> menu.selectedItem.toString()
-                }
-            }
+        val symptom = symptoms.field("What are you feeling?").apply {
+            hint = "e.g., throbbing headache and dizziness"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            minLines = 2
+            maxLines = 3
+            setHorizontallyScrolling(false)
+            gravity = android.view.Gravity.TOP
         }
-        val symptom = symptoms.answer("What are you feeling?", "Choose a symptom",
-            listOf("Headache", "Cough", "Fever", "Dizziness", "Stomach pain", "Fatigue", "Nausea"))
+        symptoms.action("Browse examples by area or feeling") {
+            val areas = symptomExamples.keys.toTypedArray()
+            AlertDialog.Builder(host).setTitle("What area or feeling is it related to?").setItems(areas) { _, area ->
+                AlertDialog.Builder(host).setTitle(areas[area])
+                    .setItems(symptomExamples.getValue(areas[area]).toTypedArray()) { _, index ->
+                        symptom.setText(symptomExamples.getValue(areas[area])[index])
+                        symptom.setSelection(symptom.text.length)
+                    }.show()
+            }.show()
+        }
         symptoms.label("When did it begin?")
         val onsetButton = symptoms.choice("Choose a date") {
             val choices = arrayOf(if (start.iso() == today.iso()) "Today" else "On ${start.display()}",
@@ -395,15 +497,25 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
                 else select((start.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, -index) })
             }.show()
         }
-        val frequency = symptoms.answer("How often does it happen?", "Choose how often",
-            listOf("Just once", "Occasionally", "A few times a week", "Once a day", "Several times a day", "All the time"))
+        val frequency = symptoms.field("How often has this happened?").apply {
+            hint = "For example, a few times this week"
+            setSingleLine()
+        }
+        symptoms.action("See common answers") {
+            val answers = arrayOf("Just once", "Once in a while", "A few times a week",
+                "About once a day", "Several times a day", "Most of the time", "I'm not sure yet")
+            AlertDialog.Builder(host).setTitle("How often has this happened?")
+                .setItems(answers) { _, index -> frequency.setText(answers[index]) }.show()
+        }
         val severity = symptoms.options("How strong is it?   1 = mild, 5 = severe", scale)
         val extra = symptoms.flag("Add details for your doctor (optional)")
         val details = Form(host, false).apply { visibility = View.GONE }
         symptoms.addView(details)
         val triggers = details.field("What seems to bring it on?")
         val remedies = details.field("What have you tried?")
-        val questions = details.field("What would you like to ask?")
+        val questions = details.field("What would you like to ask at your visit?").apply {
+            hint = "e.g., Does sleep affect my headaches?"
+        }
         extra.setOnCheckedChangeListener { _, checked -> details.visibility = if (checked) View.VISIBLE else View.GONE }
 
         fun post() = purpose.index() == 1
@@ -465,9 +577,9 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
             } else {
                 fun EditText.optional() = if (extra.isChecked) value() else ""
                 when {
-                    symptom().isBlank() -> hint("Choose or type your symptom.")
+                    symptom.value().isBlank() -> { symptom.error = "Tell us what you're feeling."; symptom.requestFocus() }
                     onset == null -> onsetButton.performClick()
-                    frequency().isBlank() -> hint("Choose how often it happens.")
+                    frequency.value().isBlank() -> { frequency.error = "Tell us how often it happens."; frequency.requestFocus() }
                     severity.index() < 0 -> hint("Choose a number from 1 to 5.")
                     else -> {
                         val plan = try {
@@ -476,11 +588,28 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
                             hint(ex.message.orEmpty())
                             return@setOnClickListener
                         }
-                        section = 0
-                        model.create(name.value(), Mode.entries[purpose.index()], start.iso(),
-                            appointment!!.iso(), questions.optional(), symptom(), onset!!.iso(),
-                            frequency(), triggers.optional(), remedies.optional(), severity.index() + 1, plan)
-                        dialog.dismiss()
+                        fun finishIntake(finalPlan: CarePlan) {
+                            section = 0
+                            val loading = loadingScreen("Creating your personalized diary…")
+                            model.create(name.value(), Mode.entries[purpose.index()], start.iso(),
+                                appointment!!.iso(), questions.optional(), symptom.value(), onset!!.iso(),
+                                frequency.value(), triggers.optional(), remedies.optional(),
+                                severity.index() + 1, finalPlan)
+                            dialog.dismiss()
+                            host.lifecycleScope.launch {
+                                try { model.state.first { !it.busy } }
+                                finally { loading.dismiss() }
+                            }
+                        }
+                        if (post() && plan.questions.isNotBlank()) {
+                            finishIntake(plan)
+                        } else {
+                            val context = QuestionContext(symptom.value(), frequency.value(),
+                                triggers.optional(), remedies.optional(), questions.optional(), plan.questions)
+                            tailorDailyQuestions(context) { lines ->
+                                finishIntake(plan.copy(questions = lines))
+                            }
+                        }
                     }
                 }
             }
@@ -489,10 +618,11 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
 
     private fun details(d: Diary, day: DailyLog?) {
         val text = if (day == null) "Unlogged" else buildString {
-            appendLine("${day.logDate} · ${day.symptomSeverity}/5 · ${day.symptomDelta}")
+            appendLine("${day.logDate} · ${day.symptomSeverity}/5 · ${deltaLabel(day.symptomDelta)}")
             d.entries.filter { it.dailyLogId == day.id && it.status in listOf(Status.TAKEN, Status.SKIPPED, Status.UNLOGGED) }.forEach { entry ->
                 val label = d.directives.first { it.id == entry.directiveId }.label
-                appendLine("$label · ${entry.status} ${entry.skipReasonChip.orEmpty()}")
+                val reason = entry.skipReasonChip?.takeIf { it.isNotBlank() }?.let { " ($it)" }.orEmpty()
+                appendLine("$label · ${entryStatusLabel(entry.status)}$reason")
             }
             day.responses.forEach { (q, answer) -> appendLine("$q $answer") }
             append(day.anomalyNote.orEmpty())
@@ -541,13 +671,27 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
             }
         }
         val prompts = (d.episode.questionsOn(date) + day?.responses.orEmpty().keys).distinct()
-        val responses = prompts.associateWith { q -> field(q, day?.responses?.get(q).orEmpty()) }
+        val responses = mutableMapOf<String, () -> String>()
+        prompts.forEach { q ->
+            val previousAnswer = day?.responses?.get(q).orEmpty()
+            val quickAnswers = listOf("Yes", "No", "Not sure")
+            if (yesNoQuestion.containsMatchIn(q) &&
+                (previousAnswer.isBlank() || previousAnswer in quickAnswers)) {
+                val choice = options(q, quickAnswers, quickAnswers.indexOf(previousAnswer))
+                responses[q] = { quickAnswers.getOrNull(choice.index()).orEmpty() }
+            } else {
+                val answer = field(q, previousAnswer).apply {
+                    hint = "A word or short phrase is enough"
+                }
+                responses[q] = { answer.value() }
+            }
+        }
         val note = field("Note (optional)", day?.anomalyNote.orEmpty())
         show(date) {
             require(severity.index() >= 0) { "Choose a severity." }
             val values = answers.mapNotNull { (id, read) -> read()?.let { id to it } }.toMap()
             model.checkIn(date, severity.index() + 1, values, note.value(),
-                responses.mapValues { it.value.value() }.filterValues { it.isNotBlank() })
+                responses.mapValues { it.value() }.filterValues { it.isNotBlank() })
         }
     }
 }
