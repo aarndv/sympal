@@ -1,29 +1,30 @@
 package com.example.sympal.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.sympal.*
+import com.example.sympal.ui.theme.*
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -50,6 +51,14 @@ fun SymPalApp(
     var showRemindersDialog by remember { mutableStateOf(false) }
     var showAiSummaryConfirm by remember { mutableStateOf(false) }
     var showAiKeyDialog by remember { mutableStateOf(false) }
+    var showSavedCheck by remember { mutableStateOf(false) }
+
+    LaunchedEffect(showSavedCheck) {
+        if (showSavedCheck) {
+            delay(1500)
+            showSavedCheck = false
+        }
+    }
 
     LaunchedEffect(state.message) {
         if (state.message.isNotBlank() && state.message != "Ready" && state.message != "Working…") {
@@ -110,8 +119,10 @@ fun SymPalApp(
                     Spacer(Modifier.width(8.dp))
                     OutlinedButton(
                         onClick = { showDiaryChooser = true },
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                     ) {
+                        Icon(Icons.Rounded.SwapHoriz, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
                         Text("Diaries")
                     }
                 }
@@ -123,26 +134,28 @@ fun SymPalApp(
                 ExtendedFloatingActionButton(
                     onClick = { checkInDate = date },
                     containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                ) {
-                    Text("+ Check in", fontWeight = FontWeight.SemiBold)
-                }
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    shape = RoundedCornerShape(20.dp),
+                    icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
+                    text = { Text("Check in", fontWeight = FontWeight.SemiBold) }
+                )
             }
         },
         bottomBar = {
             Column {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                    listOf("Today", "Plan", "Brief", "More").forEachIndexed { index, label ->
+                    val navItems = listOf(
+                        "Today" to Icons.Rounded.Today,
+                        "Plan" to Icons.Rounded.EventNote,
+                        "Brief" to Icons.Rounded.Description,
+                        "More" to Icons.Rounded.MoreHoriz
+                    )
+                    navItems.forEachIndexed { index, (label, icon) ->
                         NavigationBarItem(
                             selected = tab == index,
                             onClick = { tab = index },
-                            icon = {
-                                Text(
-                                    text = if (tab == index) "●" else "○",
-                                    style = MaterialTheme.typography.labelMedium
-                                )
-                            },
+                            icon = { Icon(icon, contentDescription = label) },
                             label = { Text(label) }
                         )
                     }
@@ -150,10 +163,10 @@ fun SymPalApp(
             }
         }
     ) { innerPadding ->
+        Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -224,6 +237,31 @@ fun SymPalApp(
             // Extra bottom breathing room for the FAB
             Spacer(Modifier.height(72.dp))
         }
+
+        // Quiet, restrained confirmation pill after saving a check-in
+        AnimatedVisibility(
+            visible = showSavedCheck,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 12.dp)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = SymPalTealSoft,
+                border = BorderStroke(1.dp, SymPalTeal.copy(alpha = 0.35f)),
+                shadowElevation = 2.dp
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = SymPalTeal, modifier = Modifier.size(18.dp))
+                    Text("Check-in saved", style = MaterialTheme.typography.labelMedium, color = SymPalTealDeep, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+        }
     }
 
     // === MODAL BOTTOM SHEETS & DIALOGS ===
@@ -234,6 +272,7 @@ fun SymPalApp(
             onDismiss = { checkInDate = null },
             onSave = { sev, answers, note, responses ->
                 checkInDate = null
+                showSavedCheck = true
                 model.checkIn(targetDate, sev, answers, note, responses)
             }
         )
@@ -545,70 +584,16 @@ private fun TodayTab(
         )
     }
 
-    // 3. Interactive Bounded Treatment Map Grid
-    val rowsByDate = remember(diary.days) { diary.days.associateBy { it.logDate } }
-    val allDates = remember(episode) { episode.dates() }
-    val visibleDates = if (allDates.size <= 20) allDates else allDates.takeLast(20)
-    WireframeCard {
-        Text("Treatment map", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-        Text(
-            text = "■ Complete   ◧ Partial / skipped with reason   □ Unlogged   ·   Tap a day",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        visibleDates.chunked(5).forEach { week ->
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (i in 0 until 5) {
-                    val dayIso = week.getOrNull(i)
-                    if (dayIso == null) {
-                        Spacer(Modifier.weight(1f))
-                    } else {
-                        val st = progress.map[dayIso] ?: DayStatus.UNLOGGED
-                        val log = rowsByDate[dayIso]
-                        val isFuture = dayIso > date
-                        val isToday = dayIso == date
-                        val (bg, border, fg) = when {
-                            isFuture -> Triple(Color(0xFFFAFAFA), Color(0xFFE6E6E6), Color(0xFFB0B0B0))
-                            st == DayStatus.COMPLETE -> Triple(Color(0xFF1A1A1A), Color(0xFF1A1A1A), Color.White)
-                            st == DayStatus.PARTIAL_OR_SKIPPED_WITH_REASON -> Triple(Color(0xFFDCDCDC), Color(0xFF444444), Color(0xFF111111))
-                            else -> Triple(Color.White, Color(0xFFCCCCCC), Color(0xFF555555))
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = bg,
-                            border = BorderStroke(if (isToday) 2.dp else 1.dp, if (isToday) Color(0xFF111111) else border),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(54.dp)
-                                .then(
-                                    if (!isFuture) Modifier.clickable {
-                                        if (active) onOpenCheckIn(dayIso) else onOpenDetails(dayIso)
-                                    } else Modifier
-                                )
-                        ) {
-                            Column(
-                                modifier = Modifier.fillMaxSize(),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                Text(
-                                    text = dayIso.takeLast(5),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = if (isToday) FontWeight.Bold else FontWeight.Medium,
-                                    color = fg
-                                )
-                                Text(
-                                    text = if (log != null) "${log.symptomSeverity}/5" else "—",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = fg
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+    // 3. Interactive Bounded Treatment Map Calendar (kizitonwose)
+    TreatmentMapCalendarCard(
+        diary = diary,
+        progress = progress,
+        currentDateIso = date,
+        active = active,
+        onDayClick = { dayIso ->
+            if (active) onOpenCheckIn(dayIso) else onOpenDetails(dayIso)
         }
-    }
+    )
 
     // 4. Today's Care Reminders (Post-visit only)
     if (post) {
@@ -618,21 +603,43 @@ private fun TodayTab(
         if (guidance.isNotEmpty()) {
             Text("Today's care reminders", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             guidance.forEach { directive ->
-                WireframeCard {
-                    val isFood = directive.category == Category.FOOD_RESTRICTION
-                    Text(
-                        text = if (isFood) "Food reminder" else "Planned activity",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(directive.label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                    if (isFood) {
-                        val examples = catalog[directive.foodCatalogKey].orEmpty()
-                        if (examples.isNotEmpty()) {
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                examples.forEach { dish ->
-                                    AssistChip(onClick = {}, label = { Text(dish) })
+                val isFood = directive.category == Category.FOOD_RESTRICTION
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = if (isFood) SymPalAmberSoft else SymPalTealSoft,
+                    border = BorderStroke(1.dp, if (isFood) SymPalAmber.copy(alpha = 0.25f) else SymPalTeal.copy(alpha = 0.22f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(
+                                imageVector = if (isFood) Icons.Rounded.Restaurant else Icons.Rounded.DirectionsWalk,
+                                contentDescription = null,
+                                tint = if (isFood) SymPalAmber else SymPalTeal,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = if (isFood) "Food reminder" else "Planned activity",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (isFood) SymPalAmber else SymPalTealDeep
+                            )
+                        }
+                        Text(directive.label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                        if (isFood) {
+                            val examples = catalog[directive.foodCatalogKey].orEmpty()
+                            if (examples.isNotEmpty()) {
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    examples.forEach { dish ->
+                                        AssistChip(
+                                            onClick = {},
+                                            label = { Text(dish) },
+                                            colors = AssistChipDefaults.assistChipColors(containerColor = SymPalCard)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -643,10 +650,14 @@ private fun TodayTab(
 
         if (demo) {
             OutlinedButton(onClick = onNotifyTest, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Rounded.NotificationsNone, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
                 Text("Preview check-in alert")
             }
         } else if (active) {
             OutlinedButton(onClick = onPickReminderTime, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Rounded.NotificationsNone, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
                 Text(
                     if (episode.reminderTime == null) "Set daily alert"
                     else "Daily alert · ${episode.reminderTime} · Change"
@@ -794,84 +805,18 @@ private fun BriefTab(
         }
     }
 
-    // In-app 10-day symptom severity trend chart (monochrome)
-    SymptomTrendCard(diary = diary, throughDate = date)
+    // In-app 10-day symptom severity trend chart (Vico)
+    SymptomTrendChartCard(diary = diary, throughDate = date)
 
     Button(onClick = onExportLocal, modifier = Modifier.fillMaxWidth().height(50.dp)) {
+        Icon(Icons.Rounded.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
         Text("Generate & share PDF")
     }
     OutlinedButton(onClick = onExportAi, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+        Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
         Text("Share PDF with AI summary")
-    }
-}
-
-@Composable
-private fun SymptomTrendCard(diary: Diary, throughDate: String) {
-    val dates = remember(diary.episode, throughDate) {
-        diary.episode.dates().filter { it <= throughDate }.takeLast(10)
-    }
-    val logsByDate = remember(diary.days) { diary.days.associateBy { it.logDate } }
-    WireframeCard {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Symptom trend", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            Text("Severity 1–5", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        if (dates.isEmpty() || logsByDate.isEmpty()) {
-            Text("Log check-ins to see your symptom trend.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        } else {
-            Canvas(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(120.dp)
-                    .padding(vertical = 8.dp)
-            ) {
-                val left = 12f
-                val right = size.width - 12f
-                val top = 8f
-                val bottom = size.height - 8f
-                val spanY = bottom - top
-
-                // Horizontal grid lines for severity 1..5
-                for (sev in 1..5) {
-                    val y = bottom - (sev - 1) / 4f * spanY
-                    drawLine(
-                        color = if (sev == 1 || sev == 5) Color(0xFFD0D0D0) else Color(0xFFECECEC),
-                        start = Offset(left, y),
-                        end = Offset(right, y),
-                        strokeWidth = 2f
-                    )
-                }
-
-                val path = Path()
-                var connected = false
-                val points = mutableListOf<Offset>()
-                dates.forEachIndexed { idx, d ->
-                    val log = logsByDate[d]
-                    if (log == null) {
-                        connected = false
-                    } else {
-                        val x = if (dates.size == 1) (left + right) / 2f
-                            else left + idx * (right - left) / (dates.size - 1)
-                        val y = bottom - (log.symptomSeverity - 1) / 4f * spanY
-                        points.add(Offset(x, y))
-                        if (connected) path.lineTo(x, y) else path.moveTo(x, y)
-                        connected = true
-                    }
-                }
-                if (points.size >= 2) {
-                    drawPath(path, color = Color(0xFF1A1A1A), style = Stroke(width = 5f, cap = StrokeCap.Round))
-                }
-                points.forEach { pt ->
-                    drawCircle(color = Color(0xFF1A1A1A), radius = 8f, center = pt)
-                }
-            }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(dates.first().takeLast(5), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (dates.size > 1) {
-                    Text(dates.last().takeLast(5), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
-                }
-            }
-        }
     }
 }
 
@@ -917,8 +862,8 @@ private fun MoreTab(
 @Composable
 private fun WireframeCard(content: @Composable ColumnScope.() -> Unit) {
     Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth()
     ) {
