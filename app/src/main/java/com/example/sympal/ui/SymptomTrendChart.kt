@@ -10,10 +10,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.example.sympal.Diary
-import com.example.sympal.dates
 import com.example.sympal.ui.theme.SymPalTeal
 import com.example.sympal.ui.theme.SymPalTealSoft
 import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
@@ -39,7 +39,7 @@ fun SymptomTrendChartCard(diary: Diary, throughDate: String) {
     val modelProducer = remember { CartesianChartModelProducer() }
 
     LaunchedEffect(loggedPoints) {
-        if (loggedPoints.isNotEmpty()) {
+        if (loggedPoints.size > 1) {
             modelProducer.runTransaction {
                 lineSeries {
                     series(loggedPoints.map { it.symptomSeverity })
@@ -58,18 +58,19 @@ fun SymptomTrendChartCard(diary: Diary, throughDate: String) {
             modifier = Modifier.fillMaxWidth().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Symptom trend", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                Text("Severity 1–5", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (loggedPoints.isEmpty()) {
-                Text(
-                    "Log check-ins to see your symptom trend.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            } else {
-                val labels = loggedPoints.map { it.logDate.takeLast(5) }
+            Text("Symptom trend", style = MaterialTheme.typography.titleMedium)
+            val latest = loggedPoints.lastOrNull()
+            Text(
+                when {
+                    latest == null -> "Your check-ins will appear here."
+                    loggedPoints.size == 1 -> "Severity ${latest.symptomSeverity} of 5 on ${diaryDate(latest.logDate)}. A second check-in will start the chart."
+                    else -> "Latest · ${diaryDate(latest.logDate, "MMM d")} · Severity ${latest.symptomSeverity} of 5"
+                },
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (loggedPoints.size > 1) {
+                val labels = loggedPoints.map { diaryDate(it.logDate, "MMM d") }
+                val description = loggedPoints.joinToString { "${diaryDate(it.logDate)}, severity ${it.symptomSeverity} of 5" }
                 val bottomFormatter = remember(labels) {
                     CartesianValueFormatter { _, x, _ -> labels.getOrElse(x.toInt()) { "" } }
                 }
@@ -99,7 +100,7 @@ fun SymptomTrendChartCard(diary: Diary, throughDate: String) {
                         )
                     ),
                     modelProducer = modelProducer,
-                    modifier = Modifier.fillMaxWidth().height(170.dp)
+                    modifier = Modifier.fillMaxWidth().height(170.dp).semantics { contentDescription = description }
                 )
             }
         }

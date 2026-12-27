@@ -7,6 +7,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 val Typography = Typography(
+    headlineMedium = TextStyle(
+        fontWeight = FontWeight.Bold, fontSize = 29.sp,
+        lineHeight = 33.sp, letterSpacing = (-0.7).sp
+    ),
+    labelLarge = TextStyle(
+        fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 21.sp
+    ),
     titleLarge = TextStyle(
         fontFamily = FontFamily.Default,
         fontWeight = FontWeight.SemiBold,

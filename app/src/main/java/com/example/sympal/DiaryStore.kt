@@ -91,19 +91,36 @@ class DiaryStore(private val context: Context, private val name: String? = "diar
         return json.keys().asSequence().associateWith { json.getString(it) }
     }
 
+    fun ensureDemoState() {
+        val demo = read(DemoDiary.id) ?: return resetDemoState()
+        // Upgrade the original demo once, keeping saved check-ins and plan edits.
+        if (demo.episode.patientName != "Marco") return
+        writableDatabase.transaction {
+            execSQL("UPDATE Episode SET patientName=? WHERE id=?",
+                arrayOf<Any>(DemoDiary.episode.patientName, DemoDiary.id))
+            insertCare(DemoDiary.id, DemoDiary.additionalReminders.filterNot { reminder ->
+                demo.directives.any { item ->
+                    item.id == reminder.id || (item.category == reminder.category &&
+                        (item.label.equals(reminder.label, ignoreCase = true) ||
+                            (reminder.foodCatalogKey != null && item.foodCatalogKey == reminder.foodCatalogKey)))
+                }
+            })
+        }
+    }
+
     fun resetDemoState() = writableDatabase.transaction {
-        delete("Episode", "id=?", arrayOf(Marco.id.toString()))
-        insertEpisode(Marco.episode, listOf(SymptomProfile(1, Marco.id, "Headache",
-            "2026-12-18", "Daily", "Long shifts", "Rest")), Marco.directives)
+        delete("Episode", "id=?", arrayOf(DemoDiary.id.toString()))
+        insertEpisode(DemoDiary.episode, listOf(SymptomProfile(1, DemoDiary.id, "Headache",
+            "2026-12-18", "Daily", "Long shifts", "Rest")), DemoDiary.directives)
         for (day in 1..9) {
-            val (log, actions) = Marco.checkIn(day)
+            val (log, actions) = DemoDiary.checkIn(day)
             insertDay(log, actions)
         }
     }
 
     fun startDiary(episode: Episode, profile: SymptomProfile, severity: Int,
                    care: List<CareDirective> = emptyList()) = writableDatabase.transaction {
-        require(episode.id != Marco.id && episode.createdAt <= localDate())
+        require(episode.id != DemoDiary.id && episode.createdAt <= localDate())
         insertEpisode(episode, listOf(profile), care)
         insertDay(DailyLog(recordId(), episode.id, episode.createdAt, severity, Delta.UNCHANGED), emptyList())
     }
@@ -205,7 +222,7 @@ class DiaryStore(private val context: Context, private val name: String? = "diar
     fun updateDetails(id: Long, visitQuestions: String, knownTriggers: String, remediesTried: String) =
         writableDatabase.transaction {
             val e = episodeById(id)
-            require(e.phase == Phase.ACTIVE && id != Marco.id)
+            require(e.phase == Phase.ACTIVE && id != DemoDiary.id)
             execSQL("UPDATE Episode SET visitQuestions=? WHERE id=?", arrayOf<Any>(visitQuestions.trim(), id))
             execSQL("UPDATE SymptomProfile SET knownTriggers=?, remediesTried=? WHERE episodeId=?",
                 arrayOf<Any>(knownTriggers.trim(), remediesTried.trim(), id))
@@ -214,7 +231,7 @@ class DiaryStore(private val context: Context, private val name: String? = "diar
     fun transitionToPostVisit(id: Long, targetVisitDate: String, plan: CarePlan) = writableDatabase.transaction {
         val diary = requireNotNull(read(id))
         val e = diary.episode
-        require(e.phase == Phase.ACTIVE && e.mode == Mode.PRE_VISIT && id != Marco.id)
+        require(e.phase == Phase.ACTIVE && e.mode == Mode.PRE_VISIT && id != DemoDiary.id)
         val minDate = maxOf(e.createdAt, diary.days.lastOrNull()?.logDate ?: e.createdAt)
         require(targetVisitDate >= minDate) { "Choose a follow-up visit date on or after $minDate." }
         val updated = e.copy(mode = Mode.POST_VISIT, targetVisitDate = targetVisitDate,
@@ -229,14 +246,14 @@ class DiaryStore(private val context: Context, private val name: String? = "diar
 
     fun changePhase(id: Long, phase: Phase) = writableDatabase.transaction {
         val e = episodeById(id)
-        require(id != Marco.id)
+        require(id != DemoDiary.id)
         val end = if (phase == Phase.ACTIVE) null else e.closedAt ?: minOf(localDate(), e.targetVisitDate)
         execSQL("UPDATE Episode SET phase=?, closedAt=? WHERE id=?", arrayOf<Any?>(phase.name, end, id))
     }
 
     fun reminders(id: Long, time: String?) = writableDatabase.transaction {
         val e = episodeById(id)
-        require(e.phase == Phase.ACTIVE && e.mode == Mode.POST_VISIT && id != Marco.id)
+        require(e.phase == Phase.ACTIVE && e.mode == Mode.POST_VISIT && id != DemoDiary.id)
         require(time == null || validTime(time))
         execSQL("UPDATE Episode SET reminderTime=? WHERE id=?", arrayOf<Any?>(time, id))
     }
@@ -244,7 +261,7 @@ class DiaryStore(private val context: Context, private val name: String? = "diar
     fun saveDay(day: DailyLog, actions: List<DirectiveLog>) = writableDatabase.transaction {
         val e = episodeById(day.episodeId)
         require(e.phase == Phase.ACTIVE && day.logDate in e.dates())
-        require(e.id == Marco.id || day.logDate <= localDate())
+        require(e.id == DemoDiary.id || day.logDate <= localDate())
         delete("DailyLog", "episodeId=? AND logDate=?", arrayOf(day.episodeId.toString(), day.logDate))
         insertDay(day, actions)
         // A backdated edit changes the comparison for the following entry too.

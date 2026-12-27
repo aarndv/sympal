@@ -6,6 +6,7 @@ import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -13,15 +14,16 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.sympal.*
-import kotlinx.coroutines.launch
-import java.text.DateFormat
+import com.example.sympal.ui.theme.SymPalMuted
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 private val frequencyPresets = listOf(
     "Just once", "Once in a while", "A few times a week",
@@ -63,12 +65,6 @@ private fun shiftIso(baseIso: String, daysDelta: Int): String {
     return fmt.format(cal.time)
 }
 
-private fun prettyIso(iso: String): String {
-    val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-    return runCatching { DateFormat.getDateInstance(DateFormat.MEDIUM).format(fmt.parse(iso)!!) }
-        .getOrDefault(iso)
-}
-
 @Composable
 fun QuestionEditDisclaimerDialog(
     onDismiss: () -> Unit,
@@ -79,9 +75,7 @@ fun QuestionEditDisclaimerDialog(
         title = { Text("Before you edit questions") },
         text = {
             Text(
-                "Daily questions are for recording what happened and when to share at your next visit—" +
-                    "not for diagnosing or replacing medical advice. Keep them short (2–3 factual questions), " +
-                    "unless your doctor asked you to track something specific."
+                "Use two or three short questions to record what happened and when. Include anything your doctor asked you to track. Ask your doctor for medical advice."
             )
         },
         confirmButton = {
@@ -124,8 +118,7 @@ fun TailorQuestionsFlow(
             title = { Text("Customize daily check-in") },
             text = {
                 Text(
-                    "Use artificial intelligence to suggest two short daily check-in questions from your " +
-                        "symptom details and visit questions? You can review and edit them before saving."
+                    "Send your symptom details and questions to Groq for two daily check-in suggestions? You can edit them before saving."
                 )
             },
             confirmButton = {
@@ -138,7 +131,7 @@ fun TailorQuestionsFlow(
                             loading = false
                         }
                     }
-                }) { Text("Use AI") }
+                }) { Text("Send to Groq") }
             },
             dismissButton = {
                 TextButton(onClick = { draft = localDailyQuestions(context) }) {
@@ -217,7 +210,7 @@ fun IntakeSheet(
     val ctx = LocalContext.current
     val todayIso = remember { localDate() }
     var step by remember { mutableIntStateOf(0) }
-    var name by remember { mutableStateOf(currentEpisode.patientName.takeUnless { currentEpisode.id == Marco.id }.orEmpty()) }
+    var name by remember { mutableStateOf(currentEpisode.patientName.takeUnless { currentEpisode.id == DemoDiary.id }.orEmpty()) }
     var mode by remember { mutableStateOf<Mode?>(null) }
     var startIso by remember { mutableStateOf(todayIso) }
     var visitIso by remember { mutableStateOf<String?>(null) }
@@ -251,40 +244,24 @@ fun IntakeSheet(
     }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
+    val scroll = key(step) { rememberScrollState() }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surface
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 4.dp),
+            modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding()
+                .verticalScroll(scroll).padding(horizontal = 20.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text(
-                        text = "Step ${step + 1} of $totalSteps · $stepTitle",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        text = "New symptom diary",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("New diary · Step ${step + 1} of $totalSteps", style = MaterialTheme.typography.bodySmall, color = SymPalMuted)
+                    Text(stepTitle, style = MaterialTheme.typography.titleLarge)
                 }
                 TextButton(onClick = onDismiss) { Text("Cancel") }
             }
-
             LinearProgressIndicator(
                 progress = { (step + 1f) / totalSteps },
                 modifier = Modifier.fillMaxWidth().height(4.dp)
@@ -304,25 +281,29 @@ fun IntakeSheet(
                 listOf(
                     Triple(
                         Mode.PRE_VISIT,
-                        "Track symptoms before a visit",
-                        "Record symptom patterns and questions for your upcoming consultation."
+                        "Before a visit",
+                        "Record symptoms and questions for your doctor."
                     ),
                     Triple(
                         Mode.POST_VISIT,
-                        "Follow a care plan after a visit",
-                        "Track doctor-ordered medications, symptoms, and daily reminders."
+                        "After a visit",
+                        "Track symptoms and follow your doctor’s care plan."
                     )
                 ).forEach { (m, title, desc) ->
                     val selected = mode == m
                     Surface(
-                        onClick = { mode = m; errorText = null },
+                        selected = selected, onClick = { mode = m; errorText = null },
                         shape = MaterialTheme.shapes.medium,
                         color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
                         border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)
                     ) {
-                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                            Text(desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            RadioButton(selected, onClick = null)
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(title, style = MaterialTheme.typography.titleMedium)
+                                Text(desc, style = MaterialTheme.typography.bodySmall, color = SymPalMuted)
+                            }
                         }
                     }
                 }
@@ -336,7 +317,7 @@ fun IntakeSheet(
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(visitIso?.let { "Next visit · ${prettyIso(it)}" } ?: "Choose next visit date")
+                    Text(visitIso?.let { "Next visit · ${diaryDate(it)}" } ?: "Choose next visit date")
                 }
                 OutlinedButton(
                     onClick = {
@@ -348,7 +329,7 @@ fun IntakeSheet(
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(if (startIso == todayIso) "Start today · ${prettyIso(startIso)}" else "Start on · ${prettyIso(startIso)}")
+                    Text(if (startIso == todayIso) "Start today · ${diaryDate(startIso)}" else "Start on · ${diaryDate(startIso)}")
                 }
             } else if (isPost && step == 1) {
                 val draftEpisode = Episode(0, name.trim(), Mode.POST_VISIT, visitIso!!, visitQuestions.trim(), startIso)
@@ -391,7 +372,7 @@ fun IntakeSheet(
                     FilterChip(
                         selected = onsetIso == yesterdayIso,
                         onClick = { onsetIso = yesterdayIso; errorText = null },
-                        label = { Text("Yesterday") },
+                        label = { Text(if (startIso == todayIso) "Yesterday" else "Day before") },
                         modifier = Modifier.weight(1f)
                     )
                     FilterChip(
@@ -404,7 +385,7 @@ fun IntakeSheet(
                         label = {
                             Text(
                                 if (onsetIso != null && onsetIso != startIso && onsetIso != yesterdayIso)
-                                    onsetIso!!.takeLast(5) else "Pick date"
+                                    diaryDate(onsetIso!!, "MMM d") else "Pick date"
                             )
                         },
                         modifier = Modifier.weight(1f)
@@ -433,24 +414,12 @@ fun IntakeSheet(
                 )
 
                 Text("How strong is it right now?", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    (1..5).forEach { level ->
-                        FilterChip(
-                            selected = severity == level,
-                            onClick = { severity = level; errorText = null },
-                            label = { Text("$level", modifier = Modifier.fillMaxWidth()) },
-                            modifier = Modifier.weight(1f).height(46.dp)
-                        )
-                    }
-                }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("1 · Mild", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("5 · Severe", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                SeverityScale(severity) { severity = it; errorText = null }
 
                 val hasDetails = triggers.isNotBlank() || remedies.isNotBlank() || visitQuestions.isNotBlank()
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = showDoctorDetails, onCheckedChange = { showDoctorDetails = it })
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(showDoctorDetails, role = Role.Checkbox) { showDoctorDetails = it },
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Checkbox(checked = showDoctorDetails, onCheckedChange = null)
                     Text(
                         if (!showDoctorDetails && hasDetails) "Add details for your doctor (entered)"
                         else "Add details for your doctor (optional)",
@@ -488,7 +457,7 @@ fun IntakeSheet(
                 if (step > 0) {
                     OutlinedButton(
                         onClick = { step -= 1; errorText = null },
-                        modifier = Modifier.weight(1f).height(48.dp)
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                     ) { Text("Back") }
                 }
                 Button(
@@ -534,7 +503,7 @@ fun IntakeSheet(
                             }
                         }
                     },
-                    modifier = Modifier.weight(1f).height(48.dp)
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                 ) {
                     Text(if (step + 1 < totalSteps) "Next" else "Start diary")
                 }
@@ -610,7 +579,7 @@ fun CarePlanSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                 TextButton(onClick = onDismiss) { Text("Cancel") }
             }
             CarePlanEditorContent(
@@ -636,7 +605,7 @@ fun CarePlanSheet(
                         onSave(plan)
                     }
                 },
-                modifier = Modifier.fillMaxWidth().height(50.dp)
+                modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)
             ) { Text("Save plan") }
             Spacer(Modifier.height(12.dp))
         }
@@ -676,8 +645,8 @@ private fun CarePlanEditorContent(
         modifier = Modifier.fillMaxWidth()
     )
     OutlinedButton(
-        onClick = { if (instructions.trim().length in 1..4000) showAiConfirm = true },
-        enabled = !parsing && instructions.isNotBlank(),
+        onClick = { showAiConfirm = true },
+        enabled = !parsing && instructions.trim().length in 1..4000,
         modifier = Modifier.fillMaxWidth()
     ) {
         Text(if (parsing) "Reading instructions…" else "Suggest care and questions with AI")
@@ -685,13 +654,17 @@ private fun CarePlanEditorContent(
 
     Text("Daily care", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
     if (directives.isEmpty()) {
-        Text("No medications, food restrictions, or activities added yet.",
+        Text("Add each medicine, activity or food restriction from your care plan.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     directives.sortedBy { it.scheduleTime }.forEach { item ->
-        val whenDue = item.scheduleTime.ifEmpty { if (item.category == Category.MEDICATION) "Choose time" else "" }
+        val whenDue = when {
+            validTime(item.scheduleTime) -> diaryTime(item.scheduleTime)
+            item.category == Category.MEDICATION -> "Choose time"
+            else -> ""
+        }
         val range = if (item.startsOn.isEmpty() && item.endsOn.isEmpty()) "Every day"
-            else "${item.startsOn.ifEmpty { episode.createdAt }} – ${item.endsOn.ifEmpty { episode.targetVisitDate }}"
+            else "${diaryDate(item.startsOn.ifEmpty { episode.createdAt })} – ${diaryDate(item.endsOn.ifEmpty { episode.targetVisitDate })}"
         Surface(
             onClick = { editingDirective = item to item.category },
             shape = MaterialTheme.shapes.medium,
@@ -712,7 +685,7 @@ private fun CarePlanEditorContent(
         }
     }
     OutlinedButton(onClick = { showAddCategory = true }, modifier = Modifier.fillMaxWidth()) {
-        Text("+ Add medicine, activity, or food restriction")
+        Text("Add a care instruction")
     }
 
     Text("Check-in questions", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
@@ -735,7 +708,7 @@ private fun CarePlanEditorContent(
             onClick = { showQuestionDisclaimer = { editingOverrideDate = date } },
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("$date · ${value.ifBlank { "Skip questions" }}")
+            Text("${diaryDate(date)} · ${value.ifBlank { "Skip questions" }}")
         }
     }
     OutlinedButton(
@@ -751,14 +724,14 @@ private fun CarePlanEditorContent(
         },
         modifier = Modifier.fillMaxWidth()
     ) {
-        Text("+ Customize questions for a date")
+        Text("Customize questions for a date")
     }
 
     if (showAiConfirm) {
         AlertDialog(
             onDismissRequest = { showAiConfirm = false },
             title = { Text("Suggest care and questions") },
-            text = { Text("Use artificial intelligence to turn these instructions into a draft you can review?") },
+            text = { Text("Send your instructions to Groq for a draft care plan and questions? You can review each suggestion.") },
             confirmButton = {
                 TextButton(onClick = {
                     showAiConfirm = false
@@ -770,7 +743,7 @@ private fun CarePlanEditorContent(
                             parsing = false
                         }
                     }
-                }) { Text("Use AI") }
+                }) { Text("Send to Groq") }
             },
             dismissButton = { TextButton(onClick = { showAiConfirm = false }) { Text("Cancel") } }
         )
@@ -872,7 +845,7 @@ private fun CarePlanEditorContent(
         var reset by remember(date) { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = { editingOverrideDate = null },
-            title = { Text(date) },
+            title = { Text(diaryDate(date)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
@@ -942,7 +915,7 @@ private fun DirectiveEditorDialog(
                         onClick = { openTimePicker(ctx, time.ifEmpty { "08:00" }) { time = it; err = null } },
                         enabled = lastLogged == null,
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text(time.ifEmpty { "Choose dose time" }) }
+                    ) { Text(if (validTime(time)) diaryTime(time) else "Choose dose time") }
                     Text("Add one entry for each dose time.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (type == Category.FOOD_RESTRICTION) {
@@ -968,7 +941,7 @@ private fun DirectiveEditorDialog(
                         },
                         enabled = lastLogged == null,
                         modifier = Modifier.weight(1f)
-                    ) { Text("From ${(from.ifEmpty { episode.createdAt }).takeLast(5)}") }
+                    ) { Text("From ${diaryDate(from.ifEmpty { episode.createdAt }, "MMM d")}") }
                     OutlinedButton(
                         onClick = {
                             openDatePicker(ctx, until.ifEmpty { episode.targetVisitDate }, lastLogged ?: from.ifEmpty { episode.createdAt }, episode.targetVisitDate) {
@@ -976,7 +949,7 @@ private fun DirectiveEditorDialog(
                             }
                         },
                         modifier = Modifier.weight(1f)
-                    ) { Text("To ${(until.ifEmpty { episode.targetVisitDate }).takeLast(5)}") }
+                    ) { Text("To ${diaryDate(until.ifEmpty { episode.targetVisitDate }, "MMM d")}") }
                 }
                 if (item != null && lastLogged == null) {
                     TextButton(onClick = onDelete) { Text("Remove from plan") }
@@ -1024,8 +997,8 @@ fun DiaryChooserSheet(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text("Diaries", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-            Button(onClick = onStartNew, modifier = Modifier.fillMaxWidth().height(48.dp)) {
-                Text("+ Start a new diary")
+            Button(onClick = onStartNew, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Text("Start a new diary")
             }
             episodes.forEach { ep ->
                 val isCurrent = ep.id == currentId
@@ -1037,9 +1010,9 @@ fun DiaryChooserSheet(
                     border = BorderStroke(if (isCurrent) 2.dp else 1.dp, if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)
                 ) {
                     Column(Modifier.fillMaxWidth().padding(14.dp)) {
-                        Text(ep.patientName, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                        Text(ep.patientName + if (ep.id == DemoDiary.id) " · Demo" else "", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
                         Text(
-                            "$modeStr · ${ep.createdAt} to ${ep.targetVisitDate} · ${ep.phase.name.lowercase()}",
+                            "$modeStr · ${diaryDate(ep.createdAt)} – ${diaryDate(ep.closedAt ?: ep.targetVisitDate)} · ${ep.phase.name.lowercase()}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1057,14 +1030,15 @@ fun DayDetailsSheet(
     diary: Diary,
     date: String,
     day: DailyLog?,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onEdit: (() -> Unit)? = null
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface) {
         Column(
-            modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(date, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Text(diaryDate(date, "EEEE, MMM d, yyyy"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
             if (day == null) {
                 Text("Unlogged", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
@@ -1095,7 +1069,12 @@ fun DayDetailsSheet(
                     Text("Note · $it", style = MaterialTheme.typography.bodyMedium)
                 }
             }
-            OutlinedButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text("Close") }
+            if (onEdit != null) {
+                Button(onClick = onEdit, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text(if (day == null) "Add past entry" else "Edit check-in")
+                }
+            }
+            TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text("Close") }
             Spacer(Modifier.height(12.dp))
         }
     }
@@ -1106,17 +1085,20 @@ fun AiKeyDialog(onDismiss: () -> Unit, onSave: (String) -> Unit) {
     var key by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("AI settings") },
+        title = { Text("Personal Groq key") },
         text = {
-            OutlinedTextField(
-                value = key,
-                onValueChange = { key = it },
-                label = { Text("API key for this device. Clear to reset.") },
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                OutlinedTextField(
+                    value = key,
+                    onValueChange = { key = it },
+                    label = { Text("API key") },
+                    supportingText = { Text("Stored on this device. With a key, SymPal can send check-in details and recent observations to Groq to tailor the next day’s questions. Save a blank field to clear your key.") },
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
         },
         confirmButton = { TextButton(onClick = { onSave(key.trim()) }) { Text("Save") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }

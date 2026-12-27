@@ -2,7 +2,7 @@
 <resources>
 
     <style name="Theme.Sympal" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:colorAccent">@android:color/black</item>
+        <item name="android:colorAccent">#075F67</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:statusBarColor">@android:color/white</item>
     </style>

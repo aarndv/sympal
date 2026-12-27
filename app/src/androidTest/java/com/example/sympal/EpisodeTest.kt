@@ -53,7 +53,7 @@ class EpisodeTest {
                 assertEquals(Phase.ARCHIVED, saved.episode.phase)
                 assertTrue(saved.nextAlerts(0).isEmpty())
                 assertEquals(3, saved.days.size)
-                assertEquals(9, it.read(Marco.id)!!.days.size)
+                assertEquals(9, it.read(DemoDiary.id)!!.days.size)
                 it.changePhase(e.id, Phase.ACTIVE)
                 assertEquals(Phase.ACTIVE, it.read(e.id)!!.episode.phase)
             }
@@ -90,7 +90,7 @@ class EpisodeTest {
         DiaryStore(context, null).use { db ->
             db.startDiary(e.copy(mode = Mode.PRE_VISIT), profile, 5)
             assertTrue(runCatching { db.reminders(e.id, "12:00") }.isFailure)
-            assertTrue(runCatching { db.confirm(e.id, Draft(Marco.directives, emptyList(), "Test"), e.createdAt) }.isFailure)
+            assertTrue(runCatching { db.confirm(e.id, Draft(DemoDiary.directives, emptyList(), "Test"), e.createdAt) }.isFailure)
             val (day, entries) = db.read(e.id)!!.checkIn("2024-02-29", 2, emptyMap(), "Better")
             db.saveDay(day, entries)
             assertEquals(Delta.BETTER, db.read(e.id)!!.days.last().symptomDelta)

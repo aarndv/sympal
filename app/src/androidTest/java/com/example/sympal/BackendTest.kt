@@ -12,14 +12,38 @@ import org.junit.Test
 class BackendTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
+    @Test fun upgradesOnlyTheDemoAndKeepsCheckInsAndPlanEdits() {
+        DiaryStore(context, null).use { store ->
+            val original = DemoDiary.episode.copy(patientName = "Marco")
+            val customSugar = DemoDiary.additionalReminders.first().copy(id = 5000, label = "My sugar limit")
+            store.createEpisode(original, emptyList(), DemoDiary.directives.take(4) + customSugar)
+            val other = original.copy(id = 2000)
+            store.createEpisode(other, emptyList(), emptyList())
+            val (day, doses) = DemoDiary.checkIn(10)
+            store.saveDay(day.copy(anomalyNote = "My saved note"), doses)
+            val before = store.read(DemoDiary.id)!!
+
+            repeat(2) { store.ensureDemoState() }
+            val after = store.read(DemoDiary.id)!!
+            assertEquals("Aaron", after.episode.patientName)
+            assertEquals(before.days, after.days)
+            assertEquals(before.entries, after.entries)
+            assertTrue(customSugar in after.directives)
+            assertEquals(8, after.directives.size)
+            assertEquals(other, store.read(other.id)!!.episode)
+        }
+    }
+
     @Test fun resetSaveAndExport() = runBlocking {
         DiaryStore(context, null).use { store ->
-            store.resetDemoState()
-            val start = store.read(Marco.id)!!
+            store.ensureDemoState()
+            val start = store.read(DemoDiary.id)!!
+            assertEquals("Aaron", start.episode.patientName)
+            assertEquals(DemoDiary.directives, start.directives)
             assertEquals(9, start.days.size)
-            val (day, actions) = Marco.checkIn(10)
+            val (day, actions) = DemoDiary.checkIn(10)
             repeat(2) { store.saveDay(day, actions) }
-            val diary = store.read(Marco.id)!!
+            val diary = store.read(DemoDiary.id)!!
             assertEquals(10, diary.days.size)
             val progress = diary.progress(day.logDate)
             assertEquals(100, progress.readiness)
@@ -37,7 +61,7 @@ class BackendTest {
                 }
             }
             store.resetDemoState()
-            assertEquals(start, store.read(Marco.id))
+            assertEquals(start, store.read(DemoDiary.id))
         }
     }
 

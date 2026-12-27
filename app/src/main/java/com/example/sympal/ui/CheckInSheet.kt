@@ -1,24 +1,24 @@
 package com.example.sympal.ui
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Medication
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.sympal.*
 import com.example.sympal.ui.theme.*
+import kotlinx.coroutines.launch
 
 internal const val NEW_SYMPTOM_KEY = "New symptom today"
 
@@ -83,356 +83,178 @@ fun CheckInSheet(
     var newSymptomText by remember(day) { mutableStateOf(initialNewSymptom) }
     var note by remember(day) { mutableStateOf(day?.anomalyNote.orEmpty()) }
     var errorText by remember { mutableStateOf<String?>(null) }
+    var showExtras by remember { mutableStateOf(hasNewSymptom || note.isNotBlank()) }
     var showSymptomPicker by remember { mutableStateOf(false) }
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surface
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            // Sheet header
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding()) {
+            Column(
+                modifier = Modifier.fillMaxWidth().weight(1f, fill = false)
+                    .verticalScroll(scroll).padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
-                Column {
-                    Text(
-                        text = "Daily check-in",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        text = date,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(if (day == null) "Daily check-in" else "Edit check-in", style = MaterialTheme.typography.titleLarge)
+                        Text(diaryDate(date, "EEEE, MMM d, yyyy"), style = MaterialTheme.typography.bodyMedium, color = SymPalMuted)
+                    }
+                    TextButton(onClick = onDismiss) { Text("Close") }
                 }
-                TextButton(onClick = onDismiss) { Text("Close") }
-            }
-
-            // Severity section (tactile tonal 1–5 selector)
-            val severityLabels = listOf("", "Mild", "Noticeable", "Moderate", "Strong", "Severe")
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = SymPalCloud,
-                border = BorderStroke(1.dp, SymPalBorder)
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = diary.symptoms.firstOrNull()?.symptomName ?: "Symptom severity",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        if (severity in 1..5) {
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = SymPalAqua
-                            ) {
-                                Text(
-                                    text = "$severity · ${severityLabels[severity]}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = SymPalOcean,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                )
-                            }
-                        }
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        (1..5).forEach { level ->
-                            val selected = severity == level
-                            val selectedBg = when (level) {
-                                1 -> SymPalMint
-                                2 -> SymPalAqua
-                                3 -> SymPalTeal.copy(alpha = 0.25f)
-                                4 -> SymPalTeal
-                                else -> SymPalOcean
-                            }
-                            val selectedFg = if (level >= 4) Color.White else SymPalOcean
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (selected) selectedBg else SymPalCard,
-                                border = BorderStroke(
-                                    if (selected) 2.dp else 1.dp,
-                                    if (selected) SymPalOcean else SymPalBorder
-                                ),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(50.dp)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .clickable { severity = level; errorText = null }
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text(
-                                        text = "$level",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (selected) selectedFg else SymPalInk
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text("1 · Mild", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("5 · Severe", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
-
-            // Post-visit medications
-            if (meds.isNotEmpty()) {
+                val symptom = diary.symptoms.firstOrNull()?.symptomName ?: "Symptom severity"
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Surface(shape = RoundedCornerShape(10.dp), color = SymPalAqua, modifier = Modifier.size(32.dp)) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Rounded.Medication, contentDescription = null, tint = SymPalOcean, modifier = Modifier.size(18.dp))
-                            }
-                        }
-                        Text(
-                            text = "Medications",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold
-                        )
+                    Text(symptom, style = MaterialTheme.typography.titleMedium)
+                    SeverityScale(severity) { severity = it; errorText = null }
+                    errorText?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
+                }
+
+                if (meds.isNotEmpty()) {
+                    HorizontalDivider()
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Medications", style = MaterialTheme.typography.titleMedium)
+                        Text("Choose Later to leave a dose unlogged.", style = MaterialTheme.typography.bodySmall, color = SymPalMuted)
                     }
-                    if (dueIds.size >= 3) {
+                    val stillDue = dueIds.filter { medStatuses[it] == Status.UNLOGGED }
+                    if (dueIds.size >= 3 && stillDue.isNotEmpty()) {
                         OutlinedButton(
-                            onClick = {
-                                dueIds.forEach { id ->
-                                    if (medStatuses[id] == Status.UNLOGGED) medStatuses[id] = Status.TAKEN
-                                }
-                            },
+                            onClick = { stillDue.forEach { medStatuses[it] = Status.TAKEN } },
                             modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Mark ${dueIds.size} unlogged doses due as taken")
-                        }
+                        ) { Text("Mark all due doses as taken (${stillDue.size})") }
                     }
                     meds.forEach { med ->
                         val status = medStatuses[med.id] ?: Status.UNLOGGED
                         val reason = medReasons[med.id].orEmpty()
-                        Surface(
-                            shape = RoundedCornerShape(18.dp),
-                            color = SymPalCard,
-                            border = BorderStroke(1.dp, SymPalBorder)
-                        ) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth().padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Surface(shape = RoundedCornerShape(10.dp), color = SymPalAqua) {
-                                        Text(
-                                            text = med.scheduleTime,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = SymPalOcean,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                                        )
-                                    }
-                                    Text(
-                                        text = med.label,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                }
-                                // Unified 3-segment pill toggle
-                                Surface(
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = SymPalCloud,
-                                    border = BorderStroke(1.dp, SymPalBorder)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().padding(4.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        listOf(
-                                            Triple(Status.TAKEN, "Taken", SymPalTeal),
-                                            Triple(Status.SKIPPED, "Skipped", SymPalAmber),
-                                            Triple(Status.UNLOGGED, "Later", SymPalOcean)
-                                        ).forEach { (st, label, accent) ->
-                                            val isSel = status == st
-                                            Box(
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .height(38.dp)
-                                                    .clip(RoundedCornerShape(10.dp))
-                                                    .background(if (isSel) accent else Color.Transparent)
-                                                    .clickable { medStatuses[med.id] = st },
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Text(
-                                                    text = label,
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Normal,
-                                                    color = if (isSel) Color.White else SymPalMuted
-                                                )
-                                            }
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text(med.label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                                Text(diaryTime(med.scheduleTime), style = MaterialTheme.typography.titleSmall, color = SymPalOcean)
+                            }
+                            DoseChoice(status) { medStatuses[med.id] = it }
+                            AnimatedVisibility(visible = status == Status.SKIPPED) {
+                                Column {
+                                    Text("What got in the way? (optional)", style = MaterialTheme.typography.bodyMedium)
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        (skipReasons + listOfNotNull(reason.takeIf { it.isNotBlank() })).distinct().forEach { chip ->
+                                            FilterChip(
+                                                selected = reason == chip,
+                                                onClick = { medReasons[med.id] = if (reason == chip) "" else chip },
+                                                label = { Text(chip) }
+                                            )
                                         }
                                     }
                                 }
-                                if (status == Status.SKIPPED) {
-                                    Text(
-                                        text = "Reason (optional · helps your doctor)",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    FlowRow(
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        (skipReasons + listOfNotNull(reason.takeIf { it.isNotBlank() })).distinct()
-                                            .forEach { chip ->
-                                                FilterChip(
-                                                    selected = reason == chip,
-                                                    onClick = {
-                                                        medReasons[med.id] = if (reason == chip) "" else chip
-                                                    },
-                                                    label = { Text(chip) }
-                                                )
-                                            }
-                                    }
-                                }
                             }
                         }
                     }
                 }
-            }
-
-            // Daily questions
-            if (prompts.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        text = "Daily questions",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    prompts.forEach { q ->
-                        val currentAns = questionAnswers[q].orEmpty()
-                        if (isYesNoQuestion(q) && (currentAns.isBlank() || currentAns in quickYesNo)) {
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(q, style = MaterialTheme.typography.bodyMedium)
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    quickYesNo.forEach { opt ->
-                                        FilterChip(
-                                            selected = currentAns == opt,
-                                            onClick = {
-                                                questionAnswers[q] = if (currentAns == opt) "" else opt
-                                            },
-                                            label = { Text(opt) },
-                                            modifier = Modifier.weight(1f)
-                                        )
+                // Daily questions
+                if (prompts.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(
+                            text = "Daily questions (optional)",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        prompts.forEach { q ->
+                            val currentAns = questionAnswers[q].orEmpty()
+                            if (isYesNoQuestion(q) && (currentAns.isBlank() || currentAns in quickYesNo)) {
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(q, style = MaterialTheme.typography.bodyMedium)
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        quickYesNo.forEach { opt ->
+                                            FilterChip(
+                                                selected = currentAns == opt,
+                                                onClick = {
+                                                    questionAnswers[q] = if (currentAns == opt) "" else opt
+                                                },
+                                                label = { Text(opt) }
+                                            )
+                                        }
                                     }
                                 }
+                            } else {
+                                Text(q, style = MaterialTheme.typography.bodyMedium)
+                                OutlinedTextField(
+                                    value = currentAns,
+                                    onValueChange = { questionAnswers[q] = it },
+                                    label = { Text("Your answer") },
+                                    placeholder = {
+                                        Text(
+                                            if (q.startsWith("When ", ignoreCase = true))
+                                                "e.g., This morning, 3:00 PM, or Not today"
+                                            else "Type your answer"
+                                        )
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = false,
+                                    maxLines = 3
+                                )
                             }
-                        } else {
-                            OutlinedTextField(
-                                value = currentAns,
-                                onValueChange = { questionAnswers[q] = it },
-                                label = { Text(q) },
-                                placeholder = {
-                                    Text(
-                                        if (q.startsWith("When ", ignoreCase = true))
-                                            "e.g., This morning, 3:00 PM, or Not today"
-                                        else "Type your answer"
-                                    )
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                singleLine = false,
-                                maxLines = 3
+                        }
+                    }
+                }
+
+                if (!showExtras) {
+                    OutlinedButton(
+                        onClick = { showExtras = true },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    ) { Text("Add a note or new symptom") }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                .toggleable(hasNewSymptom, role = Role.Checkbox) { hasNewSymptom = it },
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(checked = hasNewSymptom, onCheckedChange = null)
+                            Text(
+                                text = "Record a new symptom",
+                                style = MaterialTheme.typography.bodyMedium
                             )
                         }
+                        if (hasNewSymptom) {
+                            OutlinedTextField(
+                                value = newSymptomText,
+                                onValueChange = { newSymptomText = it },
+                                label = { Text("What new symptom are you feeling?") },
+                                placeholder = { Text("e.g., dizziness or nausea") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            OutlinedButton(
+                                onClick = { showSymptomPicker = true },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Browse examples by area or feeling")
+                            }
+                        }
                     }
-                }
-            }
 
-            // New symptom checkbox toggle
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Checkbox(
-                        checked = hasNewSymptom,
-                        onCheckedChange = { hasNewSymptom = it }
-                    )
-                    Text(
-                        text = "I'm feeling a new symptom today",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-                if (hasNewSymptom) {
+                    // Optional note
                     OutlinedTextField(
-                        value = newSymptomText,
-                        onValueChange = { newSymptomText = it },
-                        label = { Text("What new symptom are you feeling?") },
-                        placeholder = { Text("e.g., dizziness or nausea") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        value = note,
+                        onValueChange = { note = it },
+                        label = { Text("Note (optional)") },
+                        modifier = Modifier.fillMaxWidth(),
+                        maxLines = 3
                     )
-                    OutlinedButton(
-                        onClick = { showSymptomPicker = true },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Browse examples by area or feeling")
-                    }
                 }
+
             }
-
-            // Optional note
-            OutlinedTextField(
-                value = note,
-                onValueChange = { note = it },
-                label = { Text("Note (optional)") },
-                modifier = Modifier.fillMaxWidth(),
-                maxLines = 3
-            )
-
-            errorText?.let {
-                Text(
-                    text = it,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-
+            HorizontalDivider()
             Button(
                 onClick = {
                     if (severity !in 1..5) {
                         errorText = "Choose a severity from 1 to 5."
+                        scope.launch { scroll.animateScrollTo(0) }
                         return@Button
                     }
                     val medAnswers = meds.associate { med ->
@@ -449,11 +271,10 @@ fun CheckInSheet(
                     }
                     onSave(severity, medAnswers, note.trim(), finalResponses)
                 },
-                modifier = Modifier.fillMaxWidth().height(50.dp)
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp).fillMaxWidth().heightIn(min = 50.dp)
             ) {
-                Text("Save check-in")
+                Text(if (day == null) "Save check-in" else "Save changes")
             }
-            Spacer(Modifier.height(12.dp))
         }
     }
 
@@ -508,4 +329,30 @@ fun SymptomExamplesDialog(
             TextButton(onClick = onDismiss) { Text("Cancel") }
         }
     )
+}
+
+@Composable
+private fun DoseChoice(status: Status, onSelect: (Status) -> Unit) {
+    Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf(Status.TAKEN to "Taken", Status.SKIPPED to "Skipped", Status.UNLOGGED to "Later").forEach { (value, label) ->
+            val selected = value == status
+            val accent = when (value) {
+                Status.TAKEN -> SymPalTeal
+                Status.SKIPPED -> SymPalAmber
+                else -> SymPalOcean
+            }
+            Surface(
+                selected = selected, onClick = { onSelect(value) },
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics { role = Role.RadioButton },
+                shape = MaterialTheme.shapes.small,
+                color = if (selected && value != Status.UNLOGGED) accent else if (selected) SymPalAqua else SymPalCloud,
+                contentColor = if (selected && value != Status.UNLOGGED) SymPalCard else if (selected) accent else SymPalMuted,
+                border = if (selected) androidx.compose.foundation.BorderStroke(1.dp, accent) else null
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(label, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center)
+                }
+            }
+        }
+    }
 }

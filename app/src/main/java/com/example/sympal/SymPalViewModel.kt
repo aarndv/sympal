@@ -31,8 +31,8 @@ class SymPalViewModel(private val app: Application) : AndroidViewModel(app) {
             File(app.cacheDir, "briefs").listFiles()?.filter {
                 it.lastModified() < System.currentTimeMillis() - 3600000
             }?.forEach { it.delete() }
-            if (db.read(Marco.id) == null) db.resetDemoState()
-            snapshot(it.copy(catalog = foodCatalog(app)), "Ready", selection.getLong("id", Marco.id))
+            db.ensureDemoState()
+            snapshot(it.copy(catalog = foodCatalog(app)), "Ready", selection.getLong("id", DemoDiary.id))
         }
     }
 
@@ -56,7 +56,7 @@ class SymPalViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     private fun snapshot(state: TestState, message: String, id: Long = state.diary!!.episode.id): TestState {
-        val diary = db.read(id) ?: requireNotNull(db.read(Marco.id))
+        val diary = db.read(id) ?: requireNotNull(db.read(DemoDiary.id))
         selection.edit().putLong("id", diary.episode.id).apply()
         val alerts = runCatching { Reminders.refresh(app, db) }
         return state.copy(diary = diary, progress = diary.currentProgress(), currentDate = localDate(),
@@ -100,7 +100,7 @@ class SymPalViewModel(private val app: Application) : AndroidViewModel(app) {
     fun resetDemoState() = runTask {
         demoDayOffsetDays = 0
         db.resetDemoState()
-        snapshot(it, "Marco · Day 9", Marco.id)
+        snapshot(it, "${DemoDiary.episode.patientName} · Day 9", DemoDiary.id)
     }
 
     fun simulateNextDay() {
@@ -119,9 +119,9 @@ class SymPalViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     fun mockDayTen() = runTask {
-        val (day, actions) = Marco.checkIn(10)
+        val (day, actions) = DemoDiary.checkIn(10)
         db.saveDay(day, actions)
-        snapshot(it, "Mock Day 10 saved", Marco.id)
+        snapshot(it, "Mock Day 10 saved", DemoDiary.id)
     }
 
     fun checkIn(date: String, severity: Int, answers: Map<Long, Answer>, note: String, responses: Map<String, String>) = runTask {

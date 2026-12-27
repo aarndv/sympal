@@ -149,7 +149,7 @@ fun Diary.progress(throughDate: String, throughTime: String = "23:59"): Progress
     return Progress(taken, due, (100.0 * points / possible).roundToInt().coerceIn(0, 100), grid)
 }
 
-fun Diary.currentProgress() = if (episode.id == Marco.id) progress(days.last().logDate)
+fun Diary.currentProgress() = if (episode.id == DemoDiary.id) progress(days.last().logDate)
     else progress(localDate(), localTime())
 
 data class Answer(val status: Status, val reason: String? = null)
@@ -157,7 +157,7 @@ data class Answer(val status: Status, val reason: String? = null)
 fun Diary.checkIn(date: String, severity: Int, answers: Map<Long, Answer>, note: String?,
                   today: String = localDate()): Pair<DailyLog, List<DirectiveLog>> {
     require(episode.phase == Phase.ACTIVE && date in episode.dates())
-    require(episode.id == Marco.id || date <= today)
+    require(episode.id == DemoDiary.id || date <= today)
     require(severity in 1..5)
     val id = days.find { it.logDate == date }?.id ?: recordId()
     val previous = days.lastOrNull { it.logDate < date }?.symptomSeverity ?: severity
@@ -181,16 +181,22 @@ fun Diary.checkIn(date: String, severity: Int, answers: Map<Long, Answer>, note:
     return day to actions
 }
 
-object Marco {
+object DemoDiary {
     const val id = 1L
-    val episode = Episode(id, "Marco", Mode.POST_VISIT, "2026-12-29",
+    val episode = Episode(id, "Aaron", Mode.POST_VISIT, "2026-12-29",
         "How have my headaches changed?", "2026-12-20")
+    val additionalReminders = listOf(
+        CareDirective(5, id, Category.FOOD_RESTRICTION, "Limit sugar", "", Polarity.AVOID, "sugar"),
+        CareDirective(6, id, Category.FOOD_RESTRICTION, "Limit purines", "", Polarity.AVOID, "purines"),
+        CareDirective(7, id, Category.EXERCISE, "Stretching", "", Polarity.PERFORM),
+        CareDirective(8, id, Category.EXERCISE, "Breathing exercises", "", Polarity.PERFORM)
+    )
     val directives = listOf(
         CareDirective(1, id, Category.MEDICATION, "Morning tablet", "08:00", Polarity.PERFORM),
         CareDirective(2, id, Category.MEDICATION, "Evening tablet", "20:00", Polarity.PERFORM),
         CareDirective(3, id, Category.FOOD_RESTRICTION, "Limit sodium", "", Polarity.AVOID, "sodium"),
         CareDirective(4, id, Category.EXERCISE, "Light walk", "", Polarity.PERFORM)
-    )
+    ) + additionalReminders
     fun checkIn(number: Int): Pair<DailyLog, List<DirectiveLog>> {
         val severity = listOf(4,4,3,4,3,3,2,2,2,1)
         val i = number - 1

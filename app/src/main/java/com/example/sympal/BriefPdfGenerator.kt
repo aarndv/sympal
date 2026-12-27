@@ -199,7 +199,7 @@ object BriefPdfGenerator {
             page.section("Symptom trend", MARGIN, 184f)
             page.text("Most recent 10 days · severity 1–5", MARGIN + 108f, 184f, 8f, muted)
             page.box(MARGIN, 198f, 527f, 137f)
-            val throughDate = if (episode.id == Marco.id) episode.targetVisitDate else
+            val throughDate = if (episode.id == DemoDiary.id) episode.targetVisitDate else
                 minOf(localDate(), progress.map.keys.lastOrNull() ?: localDate())
             page.chart(diary, throughDate)
             val profile = diary.symptoms.firstOrNull()

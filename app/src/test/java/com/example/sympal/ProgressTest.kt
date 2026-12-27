@@ -4,8 +4,8 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ProgressTest {
-    private val seed = (1..9).map(Marco::checkIn)
-    private val diary = Diary(Marco.episode, emptyList(), Marco.directives,
+    private val seed = (1..9).map(DemoDiary::checkIn)
+    private val diary = Diary(DemoDiary.episode, emptyList(), DemoDiary.directives,
         seed.map { it.first }, seed.flatMap { it.second })
 
     @Test fun dueDosesRespectClockAndMissingDays() {

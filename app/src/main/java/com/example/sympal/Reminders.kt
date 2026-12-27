@@ -18,7 +18,7 @@ data class Alert(val epoch: Long, val channel: String)
 fun Diary.nextAlerts(now: Long): List<Alert> {
     val e = episode
     val checkTime = e.reminderTime ?: return emptyList()
-    if (e.mode != Mode.POST_VISIT || e.phase != Phase.ACTIVE || e.id == Marco.id) return emptyList()
+    if (e.mode != Mode.POST_VISIT || e.phase != Phase.ACTIVE || e.id == DemoDiary.id) return emptyList()
     val today = localDate(now)
     val logs = days.associateBy { it.logDate }
     val recorded = entries.filter { it.status != Status.UNLOGGED }.map { it.dailyLogId to it.directiveId }.toSet()

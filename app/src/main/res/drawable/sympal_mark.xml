@@ -1,0 +1,10 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="36dp" android:height="36dp" android:viewportWidth="36" android:viewportHeight="36">
+    <!-- Bound diary, curved page edge and ribbon bookmark. -->
+    <path android:fillColor="#074D59" android:pathData="M2,11Q2,3 11,3H28Q33,3 33,9V25Q33,34 25,34H10Q2,34 2,26Z"/>
+    <path android:fillColor="#0A887B" android:pathData="M5,10Q5,2 13,2H29Q33,2 33,7V21Q33,28 26,28H10Q6,28 5,31Z"/>
+    <path android:fillColor="#F5FFFC" android:pathData="M10,27H26Q31,27 33,23Q33,30.5 26,30.5H10Q7,30.5 8,28Q8.3,27 10,27Z"/>
+    <path android:fillColor="#FFBF60" android:pathData="M22,2H29V12Q29,13 28,12L25.5,10L23,12Q22,13 22,12Z"/>
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFF" android:strokeWidth="2.5"
+        android:strokeLineCap="round" android:pathData="M12,13V15M19,13V15M12,19Q16,23.5 20,19"/>
+</vector>

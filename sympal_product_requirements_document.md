@@ -57,7 +57,7 @@ Both tracks develop against the exact same Kotlin data classes and SQLite/Room e
 
 * \[ \] **Step 2:** Bundle `res/raw/food_restrictions.json` and write a loader utility using `org.json` or `kotlinx.serialization`.
 
-* \[ \] **Step 3:** Create a deterministic **Seed Data Manager** that populates a 10-day demo episode for **Marco** up through Day 9, including realistic missed evening doses with reasons and daily food and activity reminders.
+* \[ \] **Step 3:** Create a deterministic **Seed Data Manager** that populates a 10-day demo episode for **Aaron** up through Day 9, including realistic missed evening doses with reasons and daily food and activity reminders.
 
 * \[ \] **Step 4:** Add a `resetDemoState()` function wired to a plain debug button so Demo Day starts cleanly at Day 9.
 
@@ -105,7 +105,7 @@ Both tracks develop against the exact same Kotlin data classes and SQLite/Room e
 
 * \[ \] **Step 1:** Create a simple `DebugTestScreen` to test:
 
-  1. Reset Marco Seed (Day 9)
+  1. Reset Aaron’s demo (Day 9)
 
   2. Test Groq Post-Visit Parse (raw text box -> JSON dump)
 

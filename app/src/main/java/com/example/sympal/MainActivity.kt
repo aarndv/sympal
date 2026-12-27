@@ -79,7 +79,7 @@ class MainActivity : ComponentActivity() {
 
     private fun notifyTest() {
         if (scheduled) {
-            Reminders.schedule(this, Marco.episode, Reminders.MEDICATION, System.currentTimeMillis() + 60000, 1)
+            Reminders.schedule(this, DemoDiary.episode, Reminders.MEDICATION, System.currentTimeMillis() + 60000, 1)
             toast("Medication reminder scheduled. Android may delay delivery.")
         } else {
             toast(if (Reminders.post(this, Reminders.DAILY)) "Check-in notification posted" else "Check notification settings")
