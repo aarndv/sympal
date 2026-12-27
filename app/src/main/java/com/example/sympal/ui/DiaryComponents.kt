@@ -11,7 +11,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -179,20 +178,11 @@ internal fun SymPalLoadingCard(
                 )
                 Surface(shape = CircleShape, color = SymPalCard, modifier = Modifier.size(46.dp)) {
                     Box(contentAlignment = Alignment.Center) {
-                        if (aiIcon) {
-                            Icon(
-                                imageVector = Icons.Rounded.AutoAwesome,
-                                contentDescription = null,
-                                tint = SymPalOcean,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        } else {
-                            Image(
-                                painter = painterResource(R.drawable.sympal_mark),
-                                contentDescription = null,
-                                modifier = Modifier.size(28.dp)
-                            )
-                        }
+                        Image(
+                            painter = painterResource(R.drawable.sympal_mark),
+                            contentDescription = null,
+                            modifier = Modifier.size(28.dp)
+                        )
                     }
                 }
             }

@@ -46,8 +46,12 @@ internal fun TreatmentMapCalendarCard(
     val start = LocalDate.parse(episode.createdAt)
     val end = LocalDate.parse(episode.closedAt ?: episode.targetVisitDate)
     val current = LocalDate.parse(currentDateIso).coerceIn(start, end)
-    // Keep today in view and use the earlier dates for recent history.
-    val first = maxOf(start, current.minusDays(6))
+    // Keep today in view by default and allow stepping 1 day at a time through the episode.
+    val maxFirst = maxOf(start, end.minusDays(6))
+    val initialFirst = maxOf(start, current.minusDays(6)).coerceAtMost(maxFirst)
+    var first by remember(episode.id, currentDateIso, episode.targetVisitDate, episode.closedAt) {
+        mutableStateOf(initialFirst)
+    }
     var fullMonth by remember { mutableStateOf(false) }
 
     Surface(
@@ -57,7 +61,34 @@ internal fun TreatmentMapCalendarCard(
         Column(
             Modifier.padding(horizontal = 14.dp).padding(top = if (compact) 0.dp else 4.dp, bottom = if (compact) 8.dp else 14.dp)
         ) {
-            SectionTitle("Treatment map", "Full month") { fullMonth = true }
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 36.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "Treatment map",
+                    Modifier.weight(1f).semantics { heading() },
+                    style = MaterialTheme.typography.titleMedium
+                )
+                IconButton(
+                    onClick = { first = first.minusDays(1) },
+                    enabled = first.isAfter(start),
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Previous day", modifier = Modifier.size(20.dp))
+                }
+                IconButton(
+                    onClick = { first = first.plusDays(1) },
+                    enabled = first.isBefore(maxFirst),
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = "Next day", modifier = Modifier.size(20.dp))
+                }
+                TextButton(onClick = { fullMonth = true }, contentPadding = PaddingValues(horizontal = 6.dp)) {
+                    Text("Full month", style = MaterialTheme.typography.titleSmall)
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, Modifier.size(18.dp))
+                }
+            }
             Row(Modifier.fillMaxWidth()) {
                 repeat(7) { index ->
                     val day = first.plusDays(index.toLong())

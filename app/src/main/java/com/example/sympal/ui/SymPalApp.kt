@@ -73,7 +73,7 @@ fun SymPalApp(
     if (diary == null || progress == null) {
         Box(Modifier.fillMaxSize().background(SymPalCloud), contentAlignment = Alignment.Center) {
             SymPalLoadingCard(
-                title = state.message.ifBlank { "Opening SymPal…" },
+                title = state.message.ifBlank { "Opening Sympal…" },
                 subtitle = "Preparing your offline diary.",
                 aiIcon = false
             )
@@ -99,7 +99,7 @@ fun SymPalApp(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Image(painterResource(R.drawable.sympal_mark), null, Modifier.size(36.dp))
-                Text("SymPal", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = SymPalInk)
+                Text("Sympal", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = SymPalInk)
                 Spacer(Modifier.weight(1f))
                 Surface(
                     onClick = { showDiaryChooser = true }, shape = CircleShape, color = SymPalCard,
@@ -475,25 +475,30 @@ internal fun DiaryNavigation(
     Box(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(top = if (active) 22.dp + labelGap else 0.dp)) {
             HorizontalDivider(Modifier.testTag("navigationEdge"))
-            NavigationBar(containerColor = SymPalCard) {
-                val tabs = listOf(
-                    "Today" to Icons.Rounded.Today,
-                    "Plan" to Icons.AutoMirrored.Rounded.EventNote,
-                    "Brief" to Icons.Rounded.Description,
-                    "More" to Icons.Rounded.MoreHoriz
-                )
-                tabs.forEachIndexed { index, (label, icon) ->
-                    if (index == 2 && active) Spacer(Modifier.width(buttonSlot))
-                    NavigationBarItem(
-                        selected = tab == index,
-                        onClick = { onSelect(index) },
-                        icon = { Icon(icon, contentDescription = null) },
-                        colors = NavigationBarItemDefaults.colors(
-                            indicatorColor = SymPalMint, selectedIconColor = SymPalOcean,
-                            selectedTextColor = SymPalOcean, unselectedIconColor = SymPalMuted
-                        ),
-                        label = { Text(label) }
+            Surface(color = SymPalCard, modifier = Modifier.fillMaxWidth()) {
+                NavigationBar(
+                    containerColor = SymPalCard,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                ) {
+                    val tabs = listOf(
+                        "Today" to Icons.Rounded.Today,
+                        "Plan" to Icons.AutoMirrored.Rounded.EventNote,
+                        "Brief" to Icons.Rounded.Description,
+                        "More" to Icons.Rounded.MoreHoriz
                     )
+                    tabs.forEachIndexed { index, (label, icon) ->
+                        if (index == 2 && active) Spacer(Modifier.width(buttonSlot))
+                        NavigationBarItem(
+                            selected = tab == index,
+                            onClick = { onSelect(index) },
+                            icon = { Icon(icon, contentDescription = null) },
+                            colors = NavigationBarItemDefaults.colors(
+                                indicatorColor = SymPalMint, selectedIconColor = SymPalOcean,
+                                selectedTextColor = SymPalOcean, unselectedIconColor = SymPalMuted
+                            ),
+                            label = { Text(label) }
+                        )
+                    }
                 }
             }
         }

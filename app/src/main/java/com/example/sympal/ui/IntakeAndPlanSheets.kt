@@ -1096,7 +1096,7 @@ fun AiKeyDialog(onDismiss: () -> Unit, onSave: (String) -> Unit) {
                     value = key,
                     onValueChange = { key = it; err = null },
                     label = { Text("API key") },
-                    supportingText = { Text("Stored on this device. With a key, SymPal can use artificial intelligence to suggest care plans, summarize briefs, and tailor next-day questions. Save a blank field to clear your key.") },
+                    supportingText = { Text("Stored on this device. With a key, Sympal can use artificial intelligence to suggest care plans, summarize briefs, and tailor next-day questions. Save a blank field to clear your key.") },
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
                     singleLine = true,

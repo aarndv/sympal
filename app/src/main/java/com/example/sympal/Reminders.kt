@@ -97,7 +97,7 @@ object Reminders {
             PendingIntent.FLAG_IMMUTABLE)
         val notification = NotificationCompat.Builder(context, channel)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle("SymPal")
+            .setContentTitle("Sympal")
             .setContentText(if (channel == DAILY) "Record your daily check-in." else "Review your medication schedule.")
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
