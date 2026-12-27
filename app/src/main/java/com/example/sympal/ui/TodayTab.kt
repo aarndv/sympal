@@ -147,6 +147,7 @@ private fun DailyCare(
     }
     var showAll by remember { mutableStateOf(false) }
     var selectedGroup by remember { mutableStateOf<Category?>(null) }
+    var selectedFood by remember { mutableStateOf<CareDirective?>(null) }
     val rowHeight = when {
         roomy -> 54.dp
         compact -> 40.dp
@@ -165,7 +166,10 @@ private fun DailyCare(
                 val modifier = Modifier.heightIn(min = rowHeight)
                 if (items.size == 1) {
                     val item = items.single()
-                    CareLine(item, entries[item.id], catalog, modifier.padding(vertical = if (compact) 1.dp else 3.dp))
+                    val onFoodTap = if (item.category == Category.FOOD_RESTRICTION &&
+                        catalog[item.foodCatalogKey].orEmpty().isNotEmpty()
+                    ) ({ selectedFood = item }) else null
+                    CareLine(item, entries[item.id], catalog, modifier.padding(vertical = if (compact) 1.dp else 3.dp), onFoodTap)
                 } else {
                     CareGroup(items, entries, modifier) { selectedGroup = items.first().category }
                 }
@@ -196,13 +200,25 @@ private fun DailyCare(
                         }
                         items.forEachIndexed { index, item ->
                             if (index > 0) HorizontalDivider(Modifier.padding(start = 46.dp))
-                            CareLine(item, entries[item.id], catalog, Modifier.heightIn(min = 64.dp).padding(vertical = 6.dp))
+                            val onFoodTap = if (item.category == Category.FOOD_RESTRICTION &&
+                                catalog[item.foodCatalogKey].orEmpty().isNotEmpty()
+                            ) ({ selectedFood = item }) else null
+                            CareLine(item, entries[item.id], catalog, Modifier.heightIn(min = 64.dp).padding(vertical = 6.dp), onFoodTap)
                         }
                     }
                 }
                 TextButton(onClick = { close(); onPlan() }, modifier = Modifier.fillMaxWidth()) { Text("View plan") }
             }
         }
+    }
+
+    selectedFood?.let { foodItem ->
+        FoodExamplesSheet(
+            label = foodItem.label,
+            foodCatalogKey = foodItem.foodCatalogKey,
+            examples = catalog[foodItem.foodCatalogKey].orEmpty(),
+            onDismiss = { selectedFood = null }
+        )
     }
 }
 
@@ -233,10 +249,10 @@ private fun CareGroup(
 }
 
 @Composable
-private fun CareIcon(category: Category) {
+private fun CareIcon(category: Category, foodCatalogKey: String? = null) {
     val (icon, background, tint) = when (category) {
         Category.MEDICATION -> Triple(Icons.Rounded.Medication, SymPalAqua, SymPalOcean)
-        Category.FOOD_RESTRICTION -> Triple(Icons.Rounded.Restaurant, SymPalAmberSoft, SymPalAmber)
+        Category.FOOD_RESTRICTION -> Triple(foodRestrictionIcon(foodCatalogKey), SymPalAmberSoft, SymPalAmber)
         Category.EXERCISE -> Triple(Icons.AutoMirrored.Rounded.DirectionsWalk, SymPalMint, SymPalTeal)
     }
     Surface(shape = MaterialTheme.shapes.small, color = background, modifier = Modifier.size(34.dp)) {
@@ -246,32 +262,53 @@ private fun CareIcon(category: Category) {
 
 @Composable
 private fun CareLine(
-    item: CareDirective, entry: DirectiveLog?, catalog: Map<String, List<String>>, modifier: Modifier
+    item: CareDirective,
+    entry: DirectiveLog?,
+    catalog: Map<String, List<String>>,
+    modifier: Modifier,
+    onClick: (() -> Unit)? = null
 ) {
-    Row(
-        modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        CareIcon(item.category)
-        Column(Modifier.weight(1f)) {
-            Text(item.label, style = MaterialTheme.typography.titleSmall)
-            if (item.category == Category.FOOD_RESTRICTION) {
-                val examples = catalog[item.foodCatalogKey].orEmpty()
-                if (examples.isNotEmpty()) {
-                    Text(examples.joinToString(", ", prefix = "e.g. "), style = MaterialTheme.typography.bodySmall, color = SymPalMuted)
+    val content: @Composable () -> Unit = {
+        Row(
+            modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            CareIcon(item.category, item.foodCatalogKey)
+            Column(Modifier.weight(1f)) {
+                Text(item.label, style = MaterialTheme.typography.titleSmall)
+                if (item.category == Category.FOOD_RESTRICTION) {
+                    val examples = catalog[item.foodCatalogKey].orEmpty()
+                    if (examples.isNotEmpty()) {
+                        Text(
+                            examples.take(3).joinToString(", ", prefix = "e.g. "),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = SymPalMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
-        }
-        if (item.category == Category.MEDICATION) {
-            Column(horizontalAlignment = Alignment.End) {
-                Text(diaryTime(item.scheduleTime), style = MaterialTheme.typography.titleSmall, color = SymPalOcean)
-                when (entry?.status) {
-                    Status.TAKEN -> Text("Taken", style = MaterialTheme.typography.bodySmall, color = SymPalTeal)
-                    Status.SKIPPED -> Text("Skipped", style = MaterialTheme.typography.bodySmall, color = SymPalAmber)
-                    else -> Unit
+            if (item.category == Category.MEDICATION) {
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(diaryTime(item.scheduleTime), style = MaterialTheme.typography.titleSmall, color = SymPalOcean)
+                    when (entry?.status) {
+                        Status.TAKEN -> Text("Taken", style = MaterialTheme.typography.bodySmall, color = SymPalTeal)
+                        Status.SKIPPED -> Text("Skipped", style = MaterialTheme.typography.bodySmall, color = SymPalAmber)
+                        else -> Unit
+                    }
                 }
+            } else if (onClick != null) {
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = SymPalOcean, modifier = Modifier.size(20.dp))
             }
         }
+    }
+    if (onClick != null) {
+        Surface(onClick = onClick, color = SymPalCard, shape = MaterialTheme.shapes.small) {
+            content()
+        }
+    } else {
+        content()
     }
 }
 

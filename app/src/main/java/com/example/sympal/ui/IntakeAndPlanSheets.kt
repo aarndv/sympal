@@ -9,6 +9,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -112,8 +115,13 @@ fun TailorQuestionsFlow(
             onDismissRequest = onDismiss,
             title = { Text("Customize daily check-in") },
             text = {
+                val basis = if (context.careInstructions.isNotBlank() || context.careItems.isNotEmpty()) {
+                    "your care plan, doctor’s instructions, and symptom details"
+                } else {
+                    "your symptom details and visit questions"
+                }
                 Text(
-                    "Use artificial intelligence to suggest two short daily check-in questions from your symptom details and visit questions? You can edit them before saving."
+                    "Use artificial intelligence to suggest two short daily check-in questions from $basis? You can edit them before saving."
                 )
             },
             confirmButton = {
@@ -338,7 +346,8 @@ fun IntakeSheet(
                     questions = dailyQuestions,
                     onQuestionsChange = { dailyQuestions = it },
                     overrides = overrides,
-                    directives = directives
+                    directives = directives,
+                    showDailyQuestionsField = false
                 )
             } else {
                 OutlinedTextField(
@@ -481,19 +490,17 @@ fun IntakeSheet(
                                     val plan = if (isPost) CarePlan(
                                         instructions.trim(), dailyQuestions.trim(), overrides.toMap(), directives.toList()
                                     ) else CarePlan()
-                                    if (isPost && plan.questions.isNotBlank()) {
-                                        onCreate(
-                                            name.trim(), mode!!, startIso, visitIso!!, visitQuestions.trim(),
-                                            symptom.trim(), onsetIso!!, frequency.trim(), triggers.trim(),
-                                            remedies.trim(), severity, plan
-                                        )
-                                    } else {
-                                        val qCtx = QuestionContext(
-                                            symptom.trim(), frequency.trim(), triggers.trim(),
-                                            remedies.trim(), visitQuestions.trim(), plan.questions
-                                        )
-                                        pendingTailor = qCtx to plan
-                                    }
+                                    val qCtx = QuestionContext(
+                                        symptom = symptom.trim(),
+                                        frequency = frequency.trim(),
+                                        triggers = triggers.trim(),
+                                        remedies = remedies.trim(),
+                                        visitQuestion = visitQuestions.trim(),
+                                        existingDailyQuestions = plan.questions,
+                                        careInstructions = if (isPost) instructions.trim() else "",
+                                        careItems = if (isPost) directives.map { it.label } else emptyList()
+                                    )
+                                    pendingTailor = qCtx to plan
                                 }
                             }
                         }
@@ -618,7 +625,8 @@ private fun CarePlanEditorContent(
     questions: String,
     onQuestionsChange: (String) -> Unit,
     overrides: MutableMap<String, String>,
-    directives: MutableList<CareDirective>
+    directives: MutableList<CareDirective>,
+    showDailyQuestionsField: Boolean = true
 ) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -644,7 +652,11 @@ private fun CarePlanEditorContent(
         enabled = !parsing && instructions.trim().length in 1..4000,
         modifier = Modifier.fillMaxWidth()
     ) {
-        Text(if (parsing) "Reading instructions…" else "Suggest care and questions with AI")
+        Text(
+            if (parsing) "Reading instructions…"
+            else if (showDailyQuestionsField) "Suggest care and questions with AI"
+            else "Suggest care items with AI"
+        )
     }
 
     Text("Daily care", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
@@ -684,20 +696,28 @@ private fun CarePlanEditorContent(
     }
 
     Text("Check-in questions", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-    Text(
-        "For your own visit notes — keep 2–3 short, factual questions about what you noticed.",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
-    )
-    OutlinedTextField(
-        value = questions,
-        onValueChange = onQuestionsChange,
-        label = { Text("Every day · one question per line") },
-        placeholder = { Text("Did you feel dizzy today?") },
-        minLines = 2,
-        maxLines = 4,
-        modifier = Modifier.fillMaxWidth()
-    )
+    if (showDailyQuestionsField) {
+        Text(
+            "For your own visit notes — keep 2–3 short, factual questions about what you noticed.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        OutlinedTextField(
+            value = questions,
+            onValueChange = onQuestionsChange,
+            label = { Text("Every day · one question per line") },
+            placeholder = { Text("Did you feel dizzy today?") },
+            minLines = 2,
+            maxLines = 4,
+            modifier = Modifier.fillMaxWidth()
+        )
+    } else {
+        Text(
+            "Daily check-in questions will be suggested automatically from your care plan and symptoms. You can still customize questions for a specific date.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
     overrides.toSortedMap().forEach { (date, value) ->
         OutlinedButton(
             onClick = { showQuestionDisclaimer = { editingOverrideDate = date } },
@@ -725,7 +745,10 @@ private fun CarePlanEditorContent(
     if (parsing) {
         SymPalLoadingDialog(
             title = "Reading your doctor’s instructions…",
-            subtitle = "Drafting care items and daily check-in questions for your review.",
+            subtitle = if (showDailyQuestionsField)
+                "Drafting care items and daily check-in questions for your review."
+            else
+                "Drafting care items for your review.",
             aiIcon = true
         )
     }
@@ -733,8 +756,15 @@ private fun CarePlanEditorContent(
     if (showAiConfirm) {
         AlertDialog(
             onDismissRequest = { showAiConfirm = false },
-            title = { Text("Suggest care and questions") },
-            text = { Text("Use artificial intelligence to turn these instructions into a draft care plan and questions? You can review each suggestion.") },
+            title = { Text(if (showDailyQuestionsField) "Suggest care and questions" else "Suggest care items") },
+            text = {
+                Text(
+                    if (showDailyQuestionsField)
+                        "Use artificial intelligence to turn these instructions into a draft care plan and questions? You can review each suggestion."
+                    else
+                        "Use artificial intelligence to turn these instructions into draft daily care items? You can review each suggestion."
+                )
+            },
             confirmButton = {
                 TextButton(onClick = {
                     showAiConfirm = false
@@ -762,15 +792,25 @@ private fun CarePlanEditorContent(
                 Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(draft.source, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     draft.directives.forEachIndexed { i, item ->
+                        val meta = when (item.category) {
+                            Category.MEDICATION -> if (validTime(item.scheduleTime)) "Medicine · ${diaryTime(item.scheduleTime)}" else "Medicine · Choose time"
+                            Category.FOOD_RESTRICTION -> "Food limit · ${item.foodCatalogKey.orEmpty().replace('_', ' ').replaceFirstChar(Char::uppercase)}"
+                            Category.EXERCISE -> "Activity"
+                        }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(checked = selectedDirectives[i], onCheckedChange = { selectedDirectives[i] = it })
-                            Text("${item.label} ${item.scheduleTime}".trim(), style = MaterialTheme.typography.bodyMedium)
+                            Column {
+                                Text(item.label, style = MaterialTheme.typography.bodyMedium)
+                                Text(meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
                     }
-                    draft.questions.forEachIndexed { i, q ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = selectedQuestions[i], onCheckedChange = { selectedQuestions[i] = it })
-                            Text(q, style = MaterialTheme.typography.bodyMedium)
+                    if (showDailyQuestionsField) {
+                        draft.questions.forEachIndexed { i, q ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(checked = selectedQuestions[i], onCheckedChange = { selectedQuestions[i] = it })
+                                Text(q, style = MaterialTheme.typography.bodyMedium)
+                            }
                         }
                     }
                 }
@@ -780,9 +820,11 @@ private fun CarePlanEditorContent(
                     draft.directives.forEachIndexed { i, item ->
                         if (selectedDirectives[i]) directives.add(item.copy(id = recordId()))
                     }
-                    val merged = (questions.lines() + draft.questions.filterIndexed { i, _ -> selectedQuestions[i] })
-                        .map { it.trim() }.filter { it.isNotEmpty() }.distinct().joinToString("\n")
-                    onQuestionsChange(merged)
+                    if (showDailyQuestionsField) {
+                        val merged = (questions.lines() + draft.questions.filterIndexed { i, _ -> selectedQuestions[i] })
+                            .map { it.trim() }.filter { it.isNotEmpty() }.distinct().joinToString("\n")
+                        onQuestionsChange(merged)
+                    }
                     parsedDraft = null
                 }) { Text("Add selected") }
             },
@@ -825,11 +867,11 @@ private fun CarePlanEditorContent(
                 if (existing != null) directives.remove(existing)
                 editingDirective = null
             },
-            onSave = { updated ->
-                if (existing == null) directives.add(updated)
+            onSave = { updatedList ->
+                if (existing == null) directives.addAll(updatedList)
                 else {
                     val idx = directives.indexOf(existing)
-                    if (idx >= 0) directives[idx] = updated
+                    if (idx >= 0 && updatedList.isNotEmpty()) directives[idx] = updatedList.first()
                 }
                 editingDirective = null
             }
@@ -885,7 +927,7 @@ private fun DirectiveEditorDialog(
     catalogKeys: List<String>,
     onDismiss: () -> Unit,
     onDelete: () -> Unit,
-    onSave: (CareDirective) -> Unit
+    onSave: (List<CareDirective>) -> Unit
 ) {
     val ctx = LocalContext.current
     val title = when (type) {
@@ -894,7 +936,13 @@ private fun DirectiveEditorDialog(
         Category.EXERCISE -> "Activity"
     }
     var label by remember { mutableStateOf(item?.label.orEmpty()) }
-    var time by remember { mutableStateOf(item?.scheduleTime.orEmpty()) }
+    val times = remember {
+        mutableStateListOf<String>().apply {
+            val initial = item?.scheduleTime?.takeIf(::validTime)
+            if (type == Category.MEDICATION) add(initial ?: "08:00")
+        }
+    }
+    val defaultDoseSlots = remember { listOf("08:00", "20:00", "13:00", "17:00", "10:00", "22:00") }
     var foodKey by remember { mutableStateOf(item?.foodCatalogKey) }
     var from by remember { mutableStateOf(item?.startsOn ?: if (episode.id == 0L) "" else localDate().coerceIn(episode.createdAt, episode.targetVisitDate)) }
     var until by remember { mutableStateOf(item?.endsOn.orEmpty()) }
@@ -914,12 +962,49 @@ private fun DirectiveEditorDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (type == Category.MEDICATION) {
-                    OutlinedButton(
-                        onClick = { openTimePicker(ctx, time.ifEmpty { "08:00" }) { time = it; err = null } },
-                        enabled = lastLogged == null,
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text(if (validTime(time)) diaryTime(time) else "Choose dose time") }
-                    Text("Add one entry for each dose time.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        if (times.size > 1) "Dose times (${times.size} per day)" else "Dose time",
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                    times.forEachIndexed { index, slot ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    openTimePicker(ctx, slot.ifEmpty { "08:00" }) { picked ->
+                                        times[index] = picked
+                                        err = null
+                                    }
+                                },
+                                enabled = lastLogged == null,
+                                modifier = Modifier.weight(1f)
+                            ) { Text(if (validTime(slot)) diaryTime(slot) else "Choose dose time") }
+                            if (item == null && times.size > 1 && lastLogged == null) {
+                                IconButton(onClick = { times.removeAt(index); err = null }) {
+                                    Icon(Icons.Rounded.Close, contentDescription = "Remove time")
+                                }
+                            }
+                        }
+                    }
+                    if (item == null && lastLogged == null && times.size < 6) {
+                        FilledTonalButton(
+                            onClick = {
+                                val nextDefault = defaultDoseSlots.firstOrNull { it !in times } ?: "12:00"
+                                openTimePicker(ctx, nextDefault) { picked ->
+                                    if (picked !in times) times.add(picked)
+                                    err = null
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Add another time")
+                        }
+                    }
                 }
                 if (type == Category.FOOD_RESTRICTION) {
                     Text("Food category", style = MaterialTheme.typography.labelMedium)
@@ -929,7 +1014,8 @@ private fun DirectiveEditorDialog(
                                 selected = foodKey == key,
                                 enabled = lastLogged == null,
                                 onClick = { foodKey = key; err = null },
-                                label = { Text(key.replace('_', ' ')) }
+                                leadingIcon = { Icon(foodRestrictionIcon(key), null, modifier = Modifier.size(16.dp)) },
+                                label = { Text(key.replace('_', ' ').replaceFirstChar(Char::uppercase)) }
                             )
                         }
                     }
@@ -962,16 +1048,29 @@ private fun DirectiveEditorDialog(
         },
         confirmButton = {
             TextButton(onClick = {
+                val distinctTimes = times.filter(::validTime).distinct()
                 when {
                     label.trim().isEmpty() -> err = "Enter the instruction."
-                    type == Category.MEDICATION && !validTime(time) -> err = "Choose a dose time."
+                    type == Category.MEDICATION && distinctTimes.isEmpty() -> err = "Choose a dose time."
                     type == Category.FOOD_RESTRICTION && foodKey == null -> err = "Choose a food category."
+                    type == Category.MEDICATION -> onSave(
+                        distinctTimes.mapIndexed { idx, t ->
+                            CareDirective(
+                                if (idx == 0 && item != null) item.id else recordId(),
+                                episode.id, type, label.trim(), t,
+                                Polarity.PERFORM, null,
+                                startsOn = from, endsOn = until
+                            )
+                        }
+                    )
                     else -> onSave(
-                        CareDirective(
-                            item?.id ?: recordId(), episode.id, type, label.trim(), time,
-                            if (type == Category.FOOD_RESTRICTION) Polarity.AVOID else Polarity.PERFORM,
-                            if (type == Category.FOOD_RESTRICTION) foodKey else null,
-                            startsOn = from, endsOn = until
+                        listOf(
+                            CareDirective(
+                                item?.id ?: recordId(), episode.id, type, label.trim(), "",
+                                if (type == Category.FOOD_RESTRICTION) Polarity.AVOID else Polarity.PERFORM,
+                                if (type == Category.FOOD_RESTRICTION) foodKey else null,
+                                startsOn = from, endsOn = until
+                            )
                         )
                     )
                 }

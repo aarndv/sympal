@@ -6,7 +6,9 @@ data class QuestionContext(
     val triggers: String,
     val remedies: String,
     val visitQuestion: String,
-    val existingDailyQuestions: String
+    val existingDailyQuestions: String,
+    val careInstructions: String = "",
+    val careItems: List<String> = emptyList()
 )
 
 data class QuestionDraft(val questions: List<String>, val source: String)

@@ -33,14 +33,44 @@ internal const val NEW_SYMPTOM_KEY = "New symptom today"
 private const val SYMPTOM_STATUS_KEY = "Symptom check"
 
 internal val symptomExamples = linkedMapOf(
-    "Head and face" to listOf("Headache", "Dizziness", "Blurred vision", "Ear pain", "Sore throat"),
-    "Chest and breathing" to listOf("Chest pain", "Shortness of breath", "Cough", "Wheezing", "Fast heartbeat"),
-    "Stomach and digestion" to listOf("Stomach pain", "Nausea", "Vomiting", "Diarrhea", "Constipation", "Loss of appetite"),
-    "Back, muscles, and joints" to listOf("Back pain", "Joint pain", "Muscle aches", "Stiffness", "Swelling"),
-    "Skin" to listOf("Itching", "Rash", "Redness", "Dry skin"),
-    "Whole body and energy" to listOf("Fever", "Feeling tired", "Chills", "Weakness", "Fainting"),
-    "Mood and sleep" to listOf("Trouble sleeping", "Feeling anxious", "Low mood", "Difficulty concentrating"),
-    "Urinary" to listOf("Pain when urinating", "Frequent urination", "Lower belly pain")
+    "Head and face" to listOf(
+        "Headache", "Migraine", "Dizziness", "Lightheadedness",
+        "Sinus pressure", "Jaw pain", "Facial swelling"
+    ),
+    "Eyes, ears, nose, and throat" to listOf(
+        "Blurred vision", "Dry or itchy eyes", "Eye strain", "Earache",
+        "Ringing in ears", "Stuffy or runny nose", "Sneezing", "Sore throat", "Hoarse voice"
+    ),
+    "Chest and breathing" to listOf(
+        "Chest pain", "Chest tightness", "Shortness of breath", "Cough",
+        "Phlegm or mucus", "Wheezing", "Fast or pounding heartbeat", "Palpitations"
+    ),
+    "Stomach and digestion" to listOf(
+        "Stomach pain", "Heartburn or acid reflux", "Bloating", "Indigestion",
+        "Nausea", "Vomiting", "Diarrhea", "Constipation", "Loss of appetite", "Abdominal cramps"
+    ),
+    "Neck, back, and shoulders" to listOf(
+        "Neck pain", "Stiff neck", "Shoulder pain", "Upper back pain", "Lower back pain"
+    ),
+    "Arms, hands, legs, and feet" to listOf(
+        "Joint pain", "Knee pain", "Hand or wrist pain", "Ankle or foot swelling",
+        "Leg cramps", "Muscle aches", "Stiffness", "Numbness or tingling", "Cold hands or feet"
+    ),
+    "Skin, hair, and nails" to listOf(
+        "Itching", "Rash", "Hives", "Redness", "Dry or flaky skin", "Swelling", "Bruising easily"
+    ),
+    "Whole body and energy" to listOf(
+        "Fever", "Chills", "Night sweats", "Feeling tired or fatigued",
+        "Weakness", "Body aches", "Fainting", "Unexplained weight change"
+    ),
+    "Mood, memory, and sleep" to listOf(
+        "Trouble falling asleep", "Waking up at night", "Daytime sleepiness",
+        "Feeling anxious", "Low mood", "Irritability", "Brain fog", "Difficulty concentrating"
+    ),
+    "Urinary and pelvic" to listOf(
+        "Pain or burning when urinating", "Frequent urination",
+        "Urgent need to urinate", "Lower belly pain", "Pelvic discomfort"
+    )
 )
 
 private val skipReasons = listOf("Forgot", "Away from home", "Late shift", "Other")
@@ -135,22 +165,22 @@ fun CheckInSheet(
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                                    .toggleable(hasNewSymptom, role = Role.Checkbox) {
+                                    .toggleable(hasNewSymptom, role = Role.Switch) {
                                         hasNewSymptom = it
                                         errorText = null
                                     },
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Checkbox(checked = hasNewSymptom, onCheckedChange = null)
                                 Column(Modifier.weight(1f)) {
                                     Text("Are you feeling anything today?", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                                     Text(
-                                        if (hasNewSymptom) "Describe what you’re feeling below" else "Leave unchecked if you’re feeling symptom-free today",
+                                        if (hasNewSymptom) "Describe what you’re feeling below" else "Leave off if you’re feeling symptom-free today",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = SymPalMuted
                                     )
                                 }
+                                Switch(checked = hasNewSymptom, onCheckedChange = null)
                             }
                             AnimatedVisibility(visible = hasNewSymptom) {
                                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -280,33 +310,53 @@ fun CheckInSheet(
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                         ) { Text("Add a note or new symptom") }
                     } else {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                                    .toggleable(hasNewSymptom, role = Role.Checkbox) { hasNewSymptom = it },
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = SymPalCloud,
+                            border = BorderStroke(1.dp, SymPalBorder),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Checkbox(checked = hasNewSymptom, onCheckedChange = null)
-                                Text(
-                                    text = "Record a new symptom",
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
-                            }
-                            if (hasNewSymptom) {
-                                OutlinedTextField(
-                                    value = newSymptomText,
-                                    onValueChange = { newSymptomText = it },
-                                    label = { Text("What new symptom are you feeling?") },
-                                    placeholder = { Text("e.g., dizziness or nausea") },
-                                    singleLine = true,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                                OutlinedButton(
-                                    onClick = { showSymptomPicker = true },
-                                    modifier = Modifier.fillMaxWidth()
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                        .toggleable(hasNewSymptom, role = Role.Switch) { hasNewSymptom = it },
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("Browse examples by area or feeling")
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            text = "Record a new symptom",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        Text(
+                                            text = if (hasNewSymptom) "Describe the new symptom below" else "Turn on if you noticed something new today",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = SymPalMuted
+                                        )
+                                    }
+                                    Switch(checked = hasNewSymptom, onCheckedChange = null)
+                                }
+                                AnimatedVisibility(visible = hasNewSymptom) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        OutlinedTextField(
+                                            value = newSymptomText,
+                                            onValueChange = { newSymptomText = it },
+                                            label = { Text("What new symptom are you feeling?") },
+                                            placeholder = { Text("e.g., dizziness or nausea") },
+                                            singleLine = true,
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                        OutlinedButton(
+                                            onClick = { showSymptomPicker = true },
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Text("Browse examples by area or feeling")
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -384,12 +434,14 @@ fun CheckInSheet(
 
 private fun areaStyle(area: String): Triple<ImageVector, Color, Color> = when (area) {
     "Head and face" -> Triple(Icons.Rounded.Face, SymPalAqua, SymPalOcean)
-    "Chest and breathing" -> Triple(Icons.Rounded.Air, SymPalMint, SymPalTeal)
-    "Stomach and digestion" -> Triple(Icons.Rounded.Restaurant, SymPalAmberSoft, SymPalAmber)
-    "Back, muscles, and joints" -> Triple(Icons.Rounded.AccessibilityNew, SymPalAqua, SymPalOcean)
-    "Skin" -> Triple(Icons.Rounded.Spa, SymPalMint, SymPalTeal)
+    "Eyes, ears, nose, and throat" -> Triple(Icons.Rounded.Visibility, SymPalMint, SymPalTeal)
+    "Chest and breathing" -> Triple(Icons.Rounded.Air, SymPalAqua, SymPalOcean)
+    "Stomach and digestion" -> Triple(Icons.Rounded.Sick, SymPalAmberSoft, SymPalAmber)
+    "Neck, back, and shoulders" -> Triple(Icons.Rounded.AccessibilityNew, SymPalMint, SymPalTeal)
+    "Arms, hands, legs, and feet" -> Triple(Icons.Rounded.PanTool, SymPalAqua, SymPalOcean)
+    "Skin, hair, and nails" -> Triple(Icons.Rounded.Spa, SymPalMint, SymPalTeal)
     "Whole body and energy" -> Triple(Icons.Rounded.BatteryChargingFull, SymPalAmberSoft, SymPalAmber)
-    "Mood and sleep" -> Triple(Icons.Rounded.Bedtime, SymPalAqua, SymPalOcean)
+    "Mood, memory, and sleep" -> Triple(Icons.Rounded.Bedtime, SymPalAqua, SymPalOcean)
     else -> Triple(Icons.Rounded.WaterDrop, SymPalMint, SymPalTeal)
 }
 

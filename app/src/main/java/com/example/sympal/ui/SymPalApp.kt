@@ -191,6 +191,7 @@ fun SymPalApp(
                             active = active,
                             onStartNew = { showIntake = true },
                             onSwitchDiary = { showDiaryChooser = true },
+                            onOpenReminders = { showRemindersDialog = true },
                             onPhase = { model.phase(it) },
                             onResetDemo = { model.resetDemoState() },
                             onMockDayTen = { model.mockDayTen() },
@@ -325,9 +326,14 @@ fun SymPalApp(
         if (profile != null) {
             TailorQuestionsFlow(
                 context = QuestionContext(
-                    profile.symptomName, profile.typicalFrequency,
-                    profile.knownTriggers, profile.remediesTried,
-                    episode.visitQuestions, episode.prompts
+                    symptom = profile.symptomName,
+                    frequency = profile.typicalFrequency,
+                    triggers = profile.knownTriggers,
+                    remedies = profile.remediesTried,
+                    visitQuestion = episode.visitQuestions,
+                    existingDailyQuestions = episode.prompts,
+                    careInstructions = episode.instructions,
+                    careItems = diary.directives.map { it.label }
                 ),
                 model = model,
                 onDismiss = { showTailorFlow = false },

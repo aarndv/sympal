@@ -1,6 +1,8 @@
-# SymPal
+# Sympal
 
-**SymPal** is an offline-first Android companion app that helps patients record symptoms and doctor-ordered care between clinic visits, then compiles their history into a scannable, one-page A4 clinician brief (`Patient-Reported Regimen and Logs`) for the next appointment.
+**Sympal** is an offline-first Android companion app that helps patients record symptoms and doctor-ordered care between clinic visits, then compiles their history into a scannable, one-page A4 clinician brief (`Patient-Reported Regimen and Logs`) for the next appointment.
+
+> **Disclaimer:** Sympal is a personal health-journaling companion—it does not diagnose, prescribe, or replace or override your doctor’s medical advice.
 
 [![Download v1.0.0-beta.1 APK](https://img.shields.io/badge/Download-v1.0.0--beta.1%20APK-095D7E?style=for-the-badge)](https://github.com/aarndv/sympal/releases/tag/v1.0.0-beta.1)
 [![License: MIT](https://img.shields.io/badge/License-MIT-14967F?style=for-the-badge)](LICENSE)
@@ -19,7 +21,7 @@
 
 ---
 
-## How SymPal Works
+## How Sympal Works
 
 ### 1. Choose a Diary Mode
 - **Before-Visit Diary:** Record baseline symptoms (what you feel, onset, frequency, severity 1–5, triggers, remedies tried) and questions for your upcoming consultation.
@@ -42,7 +44,7 @@
 </p>
 
 ### 5. Optional AI Assistance (With Offline Fallbacks)
-- SymPal runs completely offline by default. When an optional personal AI key is added in **More → Personal AI key**, SymPal can suggest draft care plans from pasted doctor instructions, tailor daily check-in questions (adapting next-day follow-ups based on your answers), and draft a short narrative summary for the clinician brief.
+- Sympal runs completely offline by default. When an optional personal AI key is added in **More → Personal AI key**, Sympal can suggest draft care plans from pasted doctor instructions, tailor daily check-in questions (adapting next-day follow-ups based on your answers), and draft a short narrative summary for the clinician brief.
 - Every AI suggestion is reviewed before saving, and deterministic local fallbacks apply whenever you are offline.
 
 ---

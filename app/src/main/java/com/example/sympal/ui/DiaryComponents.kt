@@ -6,11 +6,14 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -39,6 +42,21 @@ internal fun diaryDate(iso: String, pattern: String = "MMM d, yyyy"): String =
 
 internal fun diaryTime(value: String): String =
     LocalTime.parse(value).format(DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH))
+
+internal fun foodRestrictionIcon(foodCatalogKey: String?): ImageVector = when (foodCatalogKey) {
+    "sodium" -> Icons.Rounded.Grain
+    "sugar" -> Icons.Rounded.Icecream
+    "saturated_fat" -> Icons.Rounded.Fastfood
+    "purines" -> Icons.Rounded.SetMeal
+    "potassium" -> Icons.Rounded.Eco
+    "caffeine" -> Icons.Rounded.LocalCafe
+    "alcohol" -> Icons.Rounded.LocalBar
+    "spicy_food" -> Icons.Rounded.LocalFireDepartment
+    "acidic_food" -> Icons.Rounded.WaterDrop
+    "dairy" -> Icons.Rounded.LocalDrink
+    "refined_carbs" -> Icons.Rounded.BakeryDining
+    else -> Icons.Rounded.NoFood
+}
 
 @Composable
 internal fun DiaryCard(content: @Composable ColumnScope.() -> Unit) {
@@ -70,8 +88,14 @@ internal fun SectionTitle(title: String, action: String? = null, onClick: (() ->
 
 @Composable
 internal fun IconBadge(icon: ImageVector, container: Color = SymPalAqua, tint: Color = SymPalOcean) {
-    Surface(shape = RoundedCornerShape(13.dp), color = container, modifier = Modifier.size(40.dp)) {
-        Box(contentAlignment = Alignment.Center) { Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp)) }
+    if (container == Color.Transparent) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(26.dp)) {
+            Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
+        }
+    } else {
+        Surface(shape = RoundedCornerShape(13.dp), color = container, modifier = Modifier.size(40.dp)) {
+            Box(contentAlignment = Alignment.Center) { Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp)) }
+        }
     }
 }
 
@@ -199,6 +223,106 @@ internal fun SymPalLoadingCard(
                 color = SymPalMuted,
                 textAlign = TextAlign.Center
             )
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = SymPalCloud,
+                border = BorderStroke(1.dp, SymPalBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "Tip: Sympal organizes your notes and reminders—it does not prescribe or replace your doctor’s advice.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = SymPalMuted,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                )
+            }
+        }
+    }
+}
+
+internal fun foodRestrictionNote(foodCatalogKey: String?): String = when (foodCatalogKey) {
+    "sodium" -> "Watch for salty sauces, dried or cured meats, canned goods, and instant seasoning packets."
+    "sugar" -> "Watch for sweetened drinks, desserts, syrups, and packaged snacks with added sugar."
+    "saturated_fat" -> "Watch for deep-fried dishes, fatty cuts of meat, rich gravies, and heavy cream."
+    "purines" -> "Watch for organ meats, shellfish, certain fish, rich meat broths, and alcohol."
+    "potassium" -> "Watch for potassium-rich fruits, root crops, leafy greens in large portions, and salt substitutes."
+    "caffeine" -> "Watch for coffee, strong teas, energy drinks, colas, and dark chocolate."
+    "alcohol" -> "Avoid alcoholic beverages and mixed drinks while following this limit."
+    "spicy_food" -> "Watch for chilies, hot sauces, spiced oils, and heavily peppered dishes."
+    "acidic_food" -> "Watch for citrus, vinegar-based dishes, tomato sauces, and carbonated drinks."
+    "dairy" -> "Watch for milk, cheese, butter, cream-based sauces, and dairy desserts."
+    "refined_carbs" -> "Watch for white bread, white rice in large servings, pastries, and sweetened baked goods."
+    else -> "Common foods to limit or avoid based on your care plan."
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+internal fun FoodExamplesSheet(
+    label: String,
+    foodCatalogKey: String?,
+    examples: List<String>,
+    onDismiss: () -> Unit
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = SymPalCard
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Surface(shape = MaterialTheme.shapes.small, color = SymPalAmberSoft, modifier = Modifier.size(40.dp)) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(foodRestrictionIcon(foodCatalogKey), null, Modifier.size(22.dp), SymPalAmber)
+                    }
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(label, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "${examples.size} common examples to watch for",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = SymPalMuted
+                    )
+                }
+                TextButton(onClick = onDismiss) { Text("Close") }
+            }
+            Text(
+                foodRestrictionNote(foodCatalogKey),
+                style = MaterialTheme.typography.bodyMedium,
+                color = SymPalMuted
+            )
+            HorizontalDivider()
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                examples.forEach { food ->
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = SymPalAmberSoft.copy(alpha = 0.65f),
+                        border = BorderStroke(1.dp, SymPalAmber.copy(alpha = 0.25f))
+                    ) {
+                        Text(
+                            text = food.replaceFirstChar(Char::uppercase),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = SymPalInk,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                        )
+                    }
+                }
+            }
         }
     }
 }

@@ -1,7 +1,73 @@
 {
-  "sodium": ["bagoong", "tuyo", "patis"],
-  "sugar": ["halo-halo", "3-in-1 coffee", "leche flan"],
-  "saturated_fat": ["sisig", "crispy pata", "lechon"],
-  "purines": ["dinuguan", "sardines", "isaw"],
-  "potassium": ["saba", "buko juice", "kamote"]
+  "sodium": [
+    "bagoong", "tuyo", "patis", "instant noodles", "tocino", "longganisa",
+    "corned beef", "canned sardines", "hotdog", "bacon", "soy sauce (toyo)",
+    "bouillon cubes", "salted egg (itlog na maalat)", "daing", "tinapa",
+    "chips & chichirya", "processed cheese", "canned soup", "fast food fries", "pickled foods"
+  ],
+  "sugar": [
+    "halo-halo", "3-in-1 coffee", "leche flan", "milk tea", "soft drinks & soda",
+    "sweetened iced tea", "fruit juice packs", "donuts", "cakes & pastries",
+    "condensed milk", "kakanin (biko, sapin-sapin)", "turon with heavy syrup",
+    "taho with extra arnibal", "chocolate bars", "candies", "ice cream",
+    "sweetened yogurt", "pancake syrup", "sweetened cereal", "energy drinks"
+  ],
+  "saturated_fat": [
+    "sisig", "crispy pata", "lechon", "chicharon", "lechon kawali", "bagnet",
+    "pork belly (liempo)", "fatty kare-kare cuts", "bulalo bone marrow",
+    "fried chicken skin", "butter & margarine", "creamy pasta", "full-fat cheese",
+    "bacon", "sausages & hotdogs", "heavy coconut cream (gata)",
+    "deep-fried street food", "fast food burgers", "flaky pastries", "ice cream"
+  ],
+  "purines": [
+    "dinuguan", "sardines", "isaw", "liver (atay)", "gizzard (balun-balunan)",
+    "organ meats", "mussels (tahong)", "shrimp & prawns", "crabs (alimango)",
+    "anchovies (dilis)", "mackerel (galunggong / tulingan)", "tuna",
+    "beef & pork broth", "bulalo", "red meat (beef, pork)",
+    "gravies & meat sauces", "beer & alcohol", "yeast extracts"
+  ],
+  "potassium": [
+    "saba", "buko juice", "kamote", "lakatan & bananas", "avocado",
+    "potatoes & fries", "tomatoes & tomato sauce", "oranges & orange juice",
+    "mango", "melon & cantaloupe", "spinach & malunggay (large servings)",
+    "squash (kalabasa)", "dried fruits (raisins, dates)", "beans & monggo",
+    "nuts & peanut butter", "chocolate", "milk & yogurt", "salt substitutes"
+  ],
+  "caffeine": [
+    "brewed coffee", "energy drinks", "cola", "3-in-1 coffee",
+    "espresso & iced latte", "matcha & green tea", "black tea & iced tea",
+    "milk tea (black tea base)", "dark chocolate", "hot chocolate & cocoa",
+    "pre-workout drinks", "caffeinated sodas", "coffee ice cream",
+    "coffee candies", "guarana drinks"
+  ],
+  "alcohol": [
+    "beer", "gin", "wine", "lambanog", "rum", "brandy", "whiskey", "vodka",
+    "tequila", "soju", "hard seltzers", "alcopops", "cocktails & mixed drinks",
+    "tuba (palm wine)", "basi (sugarcane wine)", "sparkling wine"
+  ],
+  "spicy_food": [
+    "bicol express", "chili oil", "sili (labuyo / pansigang)", "spicy laing",
+    "spicy sisig", "hot sauce", "sriracha", "chili flakes", "spicy instant noodles",
+    "buffalo wings", "spicy curry", "kimchi", "wasabi",
+    "heavy black pepper", "spiced vinegar (sinamak)", "jalapeño & cayenne"
+  ],
+  "acidic_food": [
+    "calamansi", "vinegar dips", "tomato sauce", "pineapple",
+    "oranges & dalandan", "lemon & lime", "grapefruit", "green mango",
+    "sinigang (sour broth)", "paksiw", "kinilaw", "atsara", "ketchup",
+    "spaghetti sauce", "carbonated soda", "coffee", "wine", "tamarind (sampalok)"
+  ],
+  "dairy": [
+    "fresh milk", "keso", "ice cream", "evaporated milk", "condensed milk",
+    "powdered milk", "butter", "heavy cream", "cream cheese", "yogurt",
+    "kesong puti", "milk tea with dairy creamer", "creamy soups & carbonara",
+    "leche flan", "custard & pudding", "milk chocolate", "whey protein shakes"
+  ],
+  "refined_carbs": [
+    "white rice", "pandesal", "pastries", "white bread", "ensaymada",
+    "pan de coco & Spanish bread", "pancit & instant noodles", "white pasta",
+    "crackers & biscuits", "cakes & cupcakes", "donuts", "pizza crust",
+    "mamon & sponge cake", "puto & kutsinta", "suman", "sweetened cereals",
+    "potato chips", "french fries"
+  ]
 }

@@ -1,5 +1,6 @@
 package com.example.sympal.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
@@ -8,6 +9,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.example.sympal.*
 import com.example.sympal.ui.theme.*
@@ -21,6 +23,7 @@ internal fun PlanTab(
     onContinueAfterVisit: () -> Unit, onEditSymptomDetails: () -> Unit
 ) {
     val episode = diary.episode
+    var selectedFood by remember { mutableStateOf<CareDirective?>(null) }
     Text(if (post) "Your care plan" else "Before your visit", style = MaterialTheme.typography.headlineMedium)
     if (post) {
         DiaryCard {
@@ -47,8 +50,16 @@ internal fun PlanTab(
                         Category.MEDICATION -> DiaryRow(Icons.Rounded.Medication, item.label, "${diaryTime(item.scheduleTime)} · $range")
                         Category.FOOD_RESTRICTION -> {
                             val examples = catalog[item.foodCatalogKey].orEmpty()
-                            val detail = if (examples.isEmpty()) range else "$range\ne.g. ${examples.joinToString(", ")}"
-                            DiaryRow(Icons.Rounded.Restaurant, item.label, detail, SymPalAmberSoft, SymPalAmber)
+                            val detail = if (examples.isEmpty()) range
+                                else "$range\ne.g. ${examples.take(3).joinToString(", ")}"
+                            DiaryRow(
+                                foodRestrictionIcon(item.foodCatalogKey),
+                                item.label,
+                                detail,
+                                SymPalAmberSoft,
+                                SymPalAmber,
+                                onClick = if (examples.isNotEmpty()) ({ selectedFood = item }) else null
+                            )
                         }
                         Category.EXERCISE -> DiaryRow(Icons.AutoMirrored.Rounded.DirectionsWalk, item.label, range, SymPalMint, SymPalTeal)
                     }
@@ -95,6 +106,15 @@ internal fun PlanTab(
             DiaryRow(Icons.Rounded.EventAvailable, "Had your consultation?",
                 "Add your doctor’s care plan and next visit date.", onClick = onContinueAfterVisit)
         }
+    }
+
+    selectedFood?.let { foodItem ->
+        FoodExamplesSheet(
+            label = foodItem.label,
+            foodCatalogKey = foodItem.foodCatalogKey,
+            examples = catalog[foodItem.foodCatalogKey].orEmpty(),
+            onDismiss = { selectedFood = null }
+        )
     }
 }
 
@@ -147,12 +167,12 @@ private fun BriefMetric(label: String, value: String) {
 @Composable
 internal fun MoreTab(
     episode: Episode, demo: Boolean, active: Boolean, onStartNew: () -> Unit,
-    onSwitchDiary: () -> Unit, onPhase: (Phase) -> Unit, onResetDemo: () -> Unit,
-    onMockDayTen: () -> Unit, onNotifyTest: (Boolean) -> Unit, onSimulateNextDay: () -> Unit,
-    onResetSimulatedDate: () -> Unit, onOpenAiKey: () -> Unit
+    onSwitchDiary: () -> Unit, onOpenReminders: () -> Unit, onPhase: (Phase) -> Unit,
+    onResetDemo: () -> Unit, onMockDayTen: () -> Unit, onNotifyTest: (Boolean) -> Unit,
+    onSimulateNextDay: () -> Unit, onResetSimulatedDate: () -> Unit, onOpenAiKey: () -> Unit
 ) {
     var pendingPhase by remember(episode.id) { mutableStateOf<Phase?>(null) }
-    var showDemoTools by remember { mutableStateOf(demoDayOffsetDays > 0) }
+    var showAdvanced by remember { mutableStateOf(demoDayOffsetDays > 0) }
     Text("Diaries & settings", style = MaterialTheme.typography.headlineMedium)
     Button(onClick = onStartNew, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
         Icon(Icons.Rounded.Add, null)
@@ -160,34 +180,90 @@ internal fun MoreTab(
         Text("Start a new diary")
     }
     DiaryCard {
-        DiaryRow(Icons.Rounded.SwapHoriz, "Switch diary", "View all diaries and archives", onClick = onSwitchDiary)
+        DiaryRow(Icons.Rounded.SwapHoriz, "Switch diary", "View all diaries and archives", Color.Transparent, SymPalOcean, onClick = onSwitchDiary)
         if (!demo) {
             HorizontalDivider()
             Text(episode.patientName, style = MaterialTheme.typography.titleMedium)
-            if (active) DiaryRow(Icons.Rounded.TaskAlt, "Complete diary") { pendingPhase = Phase.COMPLETED }
-            if (episode.phase != Phase.ARCHIVED) DiaryRow(Icons.Rounded.Archive, "Archive diary") { pendingPhase = Phase.ARCHIVED }
-            if (!active) DiaryRow(Icons.Rounded.Unarchive, "Reopen diary") { onPhase(Phase.ACTIVE) }
+            if (active) DiaryRow(Icons.Rounded.TaskAlt, "Complete diary", container = Color.Transparent) { pendingPhase = Phase.COMPLETED }
+            if (episode.phase != Phase.ARCHIVED) DiaryRow(Icons.Rounded.Archive, "Archive diary", container = Color.Transparent) { pendingPhase = Phase.ARCHIVED }
+            if (!active) DiaryRow(Icons.Rounded.Unarchive, "Reopen diary", container = Color.Transparent) { onPhase(Phase.ACTIVE) }
         }
     }
     DiaryCard {
-        DiaryRow(Icons.Rounded.Key, "Personal AI key", "Optional AI features", onClick = onOpenAiKey)
-        if (BuildConfig.DEBUG) {
+        Text("Settings", style = MaterialTheme.typography.titleSmall, color = SymPalMuted)
+        if (active && !demo) {
+            DiaryRow(
+                Icons.Rounded.NotificationsNone,
+                "Reminders",
+                episode.reminderTime?.let { "Daily at ${diaryTime(it)} and at dose times" } ?: "Off",
+                Color.Transparent,
+                SymPalOcean,
+                onClick = onOpenReminders
+            )
             HorizontalDivider()
-            DiaryRow(Icons.Rounded.Build, "Demo & testing tools", if (showDemoTools) "Hide tools" else "Show tools") {
-                showDemoTools = !showDemoTools
+        }
+        DiaryRow(
+            Icons.Rounded.Lock,
+            "Privacy & storage",
+            "Stored locally with on-device encryption",
+            Color.Transparent,
+            SymPalTeal
+        )
+        HorizontalDivider()
+        DiaryRow(
+            Icons.Rounded.Info,
+            "About Sympal",
+            "Version ${BuildConfig.VERSION_NAME} · Offline-first health diary",
+            Color.Transparent,
+            SymPalOcean
+        )
+    }
+    DiaryCard {
+        Surface(
+            onClick = { showAdvanced = !showAdvanced },
+            color = SymPalCard,
+            shape = MaterialTheme.shapes.small
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.size(26.dp)) {
+                    Icon(Icons.Rounded.Tune, null, Modifier.size(22.dp), SymPalOcean)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text("Advanced settings", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        if (BuildConfig.DEBUG) "AI key and demo tools" else "Personal AI key",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = SymPalMuted
+                    )
+                }
+                Icon(
+                    if (showAdvanced) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                    contentDescription = if (showAdvanced) "Hide advanced settings" else "Show advanced settings",
+                    tint = SymPalOcean
+                )
             }
         }
-    }
-    if (BuildConfig.DEBUG && showDemoTools) {
-        DiaryCard {
-            if (demo) {
-                OutlinedButton(onClick = onResetDemo, modifier = Modifier.fillMaxWidth()) { Text("Reset ${DemoDiary.episode.patientName}’s demo (Day 9)") }
-                OutlinedButton(onClick = onMockDayTen, modifier = Modifier.fillMaxWidth()) { Text("Log Mock Day 10 Check-In") }
-                OutlinedButton(onClick = { onNotifyTest(false) }, modifier = Modifier.fillMaxWidth()) { Text("Test Notification Now") }
-                OutlinedButton(onClick = { onNotifyTest(true) }, modifier = Modifier.fillMaxWidth()) { Text("Schedule medication test in 1 minute") }
+        AnimatedVisibility(visible = showAdvanced) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                HorizontalDivider()
+                DiaryRow(Icons.Rounded.Key, "Personal AI key", "Optional AI features", Color.Transparent, SymPalOcean, onClick = onOpenAiKey)
+                if (BuildConfig.DEBUG) {
+                    HorizontalDivider()
+                    Text("Demo & testing tools", style = MaterialTheme.typography.titleSmall, color = SymPalMuted)
+                    if (demo) {
+                        OutlinedButton(onClick = onResetDemo, modifier = Modifier.fillMaxWidth()) { Text("Reset ${DemoDiary.episode.patientName}’s demo (Day 9)") }
+                        OutlinedButton(onClick = onMockDayTen, modifier = Modifier.fillMaxWidth()) { Text("Log Mock Day 10 Check-In") }
+                        OutlinedButton(onClick = { onNotifyTest(false) }, modifier = Modifier.fillMaxWidth()) { Text("Test Notification Now") }
+                        OutlinedButton(onClick = { onNotifyTest(true) }, modifier = Modifier.fillMaxWidth()) { Text("Schedule medication test in 1 minute") }
+                    }
+                    OutlinedButton(onClick = onSimulateNextDay, modifier = Modifier.fillMaxWidth()) { Text("Simulate next day (+1 day)") }
+                    if (demoDayOffsetDays > 0) OutlinedButton(onClick = onResetSimulatedDate, modifier = Modifier.fillMaxWidth()) { Text("Reset simulated date (today)") }
+                }
             }
-            OutlinedButton(onClick = onSimulateNextDay, modifier = Modifier.fillMaxWidth()) { Text("Simulate next day (+1 day)") }
-            if (demoDayOffsetDays > 0) OutlinedButton(onClick = onResetSimulatedDate, modifier = Modifier.fillMaxWidth()) { Text("Reset simulated date (today)") }
         }
     }
     pendingPhase?.let { phase ->
