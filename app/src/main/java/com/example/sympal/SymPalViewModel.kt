@@ -103,7 +103,8 @@ class SymPalViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     fun checkIn(date: String, severity: Int, answers: Map<Long, Answer>, note: String, responses: Map<String, String>) = runTask {
-        val (day, actions) = it.diary!!.checkIn(date, severity, answers, note)
+        val diary = it.diary!!
+        val (day, actions) = diary.checkIn(date, severity, answers, note)
         db.saveDay(day.copy(responses = responses), actions)
         snapshot(it, "Check-in saved · $date")
     }

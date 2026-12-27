@@ -137,7 +137,7 @@ fun Diary.progress(throughDate: String, throughTime: String = "23:59"): Progress
 fun Diary.currentProgress() = if (episode.id == Marco.id) progress(days.last().logDate)
     else progress(localDate(), localTime())
 
-data class Answer(val status: Status, val reason: String? = null, val dish: String? = null)
+data class Answer(val status: Status, val reason: String? = null)
 
 fun Diary.checkIn(date: String, severity: Int, answers: Map<Long, Answer>, note: String?,
                   today: String = localDate()): Pair<DailyLog, List<DirectiveLog>> {
@@ -157,12 +157,11 @@ fun Diary.checkIn(date: String, severity: Int, answers: Map<Long, Answer>, note:
         require(episode.mode == Mode.POST_VISIT)
         require(when (item.category) {
             Category.MEDICATION -> answer.status in listOf(Status.TAKEN, Status.SKIPPED, Status.UNLOGGED)
-            Category.EXERCISE -> answer.status == Status.DONE
-            Category.FOOD_RESTRICTION -> answer.status == Status.LOGGED_EXCEPTION && !answer.dish.isNullOrBlank()
+            Category.EXERCISE -> false
+            Category.FOOD_RESTRICTION -> false
         })
         DirectiveLog(recordId(), id, key, answer.status,
-            answer.reason?.takeIf { answer.status == Status.SKIPPED },
-            answer.dish?.takeIf { answer.status == Status.LOGGED_EXCEPTION })
+            answer.reason?.takeIf { answer.status == Status.SKIPPED })
     }
     return day to actions
 }
@@ -186,17 +185,14 @@ object Marco {
             else -> Delta.UNCHANGED
         }
         val reason = mapOf(3 to "Late shift", 7 to "Left tablets at home")[number]
-        val dish = mapOf(4 to "tuyo", 8 to "patis")[number]
         val day = DailyLog(number.toLong(), id, episode.dates()[i], severity[i], delta,
             mapOf(4 to "Headache after work", 10 to "Mild headache on waking")[number])
         val actions = buildList {
-            fun log(key: Long, status: Status, skip: String? = null, tag: String? = null) {
-                add(DirectiveLog(day.id * 10 + key, day.id, key, status, skip, tag))
+            fun log(key: Long, status: Status, skip: String? = null) {
+                add(DirectiveLog(day.id * 10 + key, day.id, key, status, skip))
             }
             log(1, Status.TAKEN)
             if (reason == null) log(2, Status.TAKEN) else log(2, Status.SKIPPED, reason)
-            if (dish != null) log(3, Status.LOGGED_EXCEPTION, tag = dish)
-            if (number % 2 == 0) log(4, Status.DONE)
         }
         return day to actions
     }

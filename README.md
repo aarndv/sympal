@@ -14,13 +14,13 @@ Enter one daily question per line. **Customize questions for a date** replaces t
 
 The last step asks about your symptom, when it began, how often it happens and how strong it feels. **Add details for your doctor** lets you include triggers, remedies and questions for the visit. Tap **Start diary** to save. **Today** contains check-ins and diary switching. **More** contains PDF export, diary management and demo tools.
 
-The large **+** above the bottom tabs opens the current day's check-in. Choose a severity and tap the outcomes for doses taken or skipped. **Later** keeps a dose unlogged. Activity, food exceptions and notes are optional. Saving works offline. Use **History and earlier dates** to review or correct a day.
+The large **+** above the bottom tabs opens the current day's check-in. Choose a severity and tap the outcomes for doses taken or skipped. **Later** keeps a dose unlogged. Notes are optional. Saving works offline. The **Today** tab shows food guidance and planned activity as reminders for post-visit diaries. **Set daily alert** opens a time picker for a daily notification. Use **History and earlier dates** to review or correct a day.
 
 Completing or archiving a diary pauses reminders and makes the entries read-only. Reopen it to resume editing. A new visit can have its own episode.
 
 ## Try the demo
 
-Run the debug app in Android Studio. Marco starts with nine days recorded. Open **Daily check-in**, choose headache severity and the two dose outcomes, then save. A typical entry should take 30–60 seconds. A skipped dose can include a reason. Activity, food exceptions and notes are optional.
+Run the debug app in Android Studio. Marco starts with nine days recorded. Tap **+**, choose headache severity and the two dose outcomes, then save. A typical entry should take 30–60 seconds. A skipped dose can include a reason. The food and walking reminders appear on Today.
 
 **Log Mock Day 10 Check-In** fills the final day with sample data. **Reset Marco Seed** restores the nine-day example. The demo uses fixed dates and treats each recorded day as finished.
 

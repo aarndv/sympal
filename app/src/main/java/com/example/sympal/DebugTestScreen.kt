@@ -2,6 +2,7 @@ package com.example.sympal
 
 import android.app.AlertDialog
 import android.app.DatePickerDialog
+import android.app.TimePickerDialog
 import android.view.inputmethod.InputMethodManager
 import java.util.Calendar
 import java.text.DateFormat
@@ -135,6 +136,22 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
     private var section = 0
     private fun button(label: String, action: () -> Unit) { column.action(label, click = action) }
     private fun modeLabel(e: Episode) = if (e.mode == Mode.POST_VISIT) "After visit" else "Before visit"
+    private fun careReminder(title: String, detail: String, food: Boolean) {
+        val card = TextView(host).apply {
+            text = "$title\n$detail"
+            textSize = 16f
+            setTextColor(0xff24342f.toInt())
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(12).toFloat()
+                setColor(if (food) 0xfffff1d9.toInt() else 0xffe7f3ef.toInt())
+            }
+        }
+        column.addView(card, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
+            topMargin = dp(6)
+            bottomMargin = dp(6)
+        })
+    }
 
     fun render(state: TestState) {
         column.removeAllViews()
@@ -153,7 +170,7 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
         val date = if (demo) e.targetVisitDate else minOf(localDate(), e.targetVisitDate)
         checkInButton.visibility = if (active) VISIBLE else GONE
         checkInButton.contentDescription = "Check in for $date"
-        checkInButton.setOnClickListener { checkIn(d, date, state.catalog) }
+        checkInButton.setOnClickListener { checkIn(d, date) }
         navigation.visibility = VISIBLE
         navigation.removeAllViews()
         listOf("Today", "Plan", "More").forEachIndexed { i, title ->
@@ -180,6 +197,33 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
             column.heading("Daily check-in")
             column.label("${d.days.size} of ${p.map.size} days logged   ·   ${p.readiness}% ready")
             if (post) column.label("${p.taken} of ${p.due} doses taken")
+            if (post) {
+                val guidance = d.directives.filter { it.applies(date) &&
+                    it.category in listOf(Category.FOOD_RESTRICTION, Category.EXERCISE) }
+                if (guidance.isNotEmpty()) column.heading("Today's care reminders")
+                guidance.forEach { directive ->
+                    when (directive.category) {
+                        Category.FOOD_RESTRICTION -> {
+                            val examples = state.catalog[directive.foodCatalogKey].orEmpty()
+                            val reminder = if (examples.isEmpty()) directive.label
+                                else "${directive.label}\nExamples · ${examples.joinToString(", ")}"
+                            careReminder("Food reminder", reminder, food = true)
+                        }
+                        Category.EXERCISE -> {
+                            careReminder("Planned activity", directive.label, food = false)
+                        }
+                        else -> Unit
+                    }
+                }
+                if (demo) button("Preview check-in alert") { notifyTest(false) }
+                else if (active) button(if (e.reminderTime == null) "Set daily alert"
+                    else "Daily alert · ${e.reminderTime} · Change") {
+                    val time = e.reminderTime ?: "19:00"
+                    TimePickerDialog(host, { _, hour, minute ->
+                        host.enable(String.format(java.util.Locale.US, "%02d:%02d", hour, minute))
+                    }, time.take(2).toInt(), time.takeLast(2).toInt(), false).show()
+                }
+            }
             button("History and earlier dates") {
                 val rows = d.days.associateBy { it.logDate }
                 val dates = e.dates().filter { it <= date }.reversed()
@@ -188,7 +232,7 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
                     "$day · " + if (log == null) "Unlogged" else "${log.symptomSeverity}/5 · ${p.map[day]}"
                 }
                 AlertDialog.Builder(host).setTitle("History").setItems(labels.toTypedArray()) { _, i ->
-                    if (active) checkIn(d, dates[i], state.catalog) else details(d, rows[dates[i]])
+                    if (active) checkIn(d, dates[i]) else details(d, rows[dates[i]])
                 }.show()
             }
             column.heading("Diaries")
@@ -446,9 +490,9 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
     private fun details(d: Diary, day: DailyLog?) {
         val text = if (day == null) "Unlogged" else buildString {
             appendLine("${day.logDate} · ${day.symptomSeverity}/5 · ${day.symptomDelta}")
-            d.entries.filter { it.dailyLogId == day.id }.forEach { entry ->
+            d.entries.filter { it.dailyLogId == day.id && it.status in listOf(Status.TAKEN, Status.SKIPPED, Status.UNLOGGED) }.forEach { entry ->
                 val label = d.directives.first { it.id == entry.directiveId }.label
-                appendLine("$label · ${entry.status} ${entry.skipReasonChip ?: entry.exceptionDishTag.orEmpty()}")
+                appendLine("$label · ${entry.status} ${entry.skipReasonChip.orEmpty()}")
             }
             day.responses.forEach { (q, answer) -> appendLine("$q $answer") }
             append(day.anomalyNote.orEmpty())
@@ -456,7 +500,7 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
         AlertDialog.Builder(host).setMessage(text).setPositiveButton("Close", null).show()
     }
 
-    private fun checkIn(d: Diary, date: String, catalog: Map<String, List<String>>) = with(Form(host)) {
+    private fun checkIn(d: Diary, date: String) = with(Form(host)) {
         val day = d.days.find { it.logDate == date }
         val previous = d.entries.filter { it.dailyLogId == day?.id }.associateBy { it.directiveId }
         val severity = options(d.symptoms.firstOrNull()?.symptomName ?: "Severity", scale,
@@ -493,23 +537,7 @@ class DebugTestScreen(private val host: MainActivity, private val model: SymPalV
                     answers[item.id] = { Answer(statuses[choice.index()],
                         reason.selectedItem.toString().takeIf { reason.selectedItemPosition > 0 }) }
                 }
-                Category.EXERCISE -> {
-                    val done = flag(item.label, old?.status == Status.DONE)
-                    answers[item.id] = { if (done.isChecked) Answer(Status.DONE) else null }
-                }
-                Category.FOOD_RESTRICTION -> {
-                    val exception = flag("Exception · ${item.label}", old != null)
-                    val choices = listOf("Choose dish") + catalog[item.foodCatalogKey].orEmpty()
-                    val dish = pick(choices, old?.exceptionDishTag)
-                    dish.visibility = if (exception.isChecked) View.VISIBLE else View.GONE
-                    exception.setOnCheckedChangeListener { _, checked -> dish.visibility = if (checked) View.VISIBLE else View.GONE }
-                    answers[item.id] = {
-                        if (exception.isChecked) {
-                            require(dish.selectedItemPosition > 0) { "Choose a dish." }
-                            Answer(Status.LOGGED_EXCEPTION, dish = dish.selectedItem.toString())
-                        } else null
-                    }
-                }
+                Category.EXERCISE, Category.FOOD_RESTRICTION -> Unit
             }
         }
         val prompts = (d.episode.questionsOn(date) + day?.responses.orEmpty().keys).distinct()

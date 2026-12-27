@@ -30,13 +30,8 @@ class EpisodeTest {
                 val alerts = diary.nextAlerts(clock.parse("2024-02-27 12:00")!!.time)
                 assertEquals("2024-02-28 08:00", clock.format(java.util.Date(alerts.single { it.channel == Reminders.MEDICATION }.epoch)))
                 assertEquals(0, diary.progress("2024-02-27").due)
-                val answers = diary.directives.associate { item ->
-                    item.id to when (item.category) {
-                        Category.MEDICATION -> Answer(Status.SKIPPED, "Travel")
-                        Category.FOOD_RESTRICTION -> Answer(Status.LOGGED_EXCEPTION, dish = "halo-halo")
-                        Category.EXERCISE -> Answer(Status.DONE)
-                    }
-                }
+                val answers = diary.directives.filter { it.category == Category.MEDICATION }
+                    .associate { it.id to Answer(Status.SKIPPED, "Travel") }
                 val (day, actions) = diary.checkIn("2024-02-28", 3, answers, "After work")
                 store.saveDay(day, actions)
                 val (earlier, empty) = diary.checkIn("2024-02-27", 2, emptyMap(), null)
@@ -44,7 +39,7 @@ class EpisodeTest {
                 val updated = store.read(e.id)!!
                 assertEquals(Delta.WORSE, updated.days.last().symptomDelta)
                 assertEquals(2, updated.currentProgress().due)
-                assertEquals(3, updated.entries.size)
+                assertEquals(1, updated.entries.size)
                 store.changePhase(e.id, Phase.COMPLETED)
                 assertTrue(runCatching { store.saveDay(day, actions) }.isFailure)
                 store.changePhase(e.id, Phase.ARCHIVED)

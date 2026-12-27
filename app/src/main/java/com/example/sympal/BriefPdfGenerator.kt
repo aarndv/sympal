@@ -69,14 +69,12 @@ object BriefPdfGenerator {
             block(diary.days.takeLast(18).joinToString("   ") { "${it.logDate.takeLast(5)}: ${it.symptomSeverity}" }, 3)
             val dates = diary.days.associate { it.id to it.logDate }
             val labels = diary.directives.associate { it.id to it.label }
-            fun events(type: Status) = diary.entries.filter { it.status == type }.joinToString(" / ") {
-                "${dates[it.dailyLogId]}  ${labels[it.directiveId]}: ${it.skipReasonChip ?: it.exceptionDishTag ?: "Recorded"}"
+            val skipped = diary.entries.filter { it.status == Status.SKIPPED }.joinToString(" / ") {
+                "${dates[it.dailyLogId]}  ${labels[it.directiveId]}: ${it.skipReasonChip ?: "Reason not recorded"}"
             }.ifBlank { "None recorded" }
             if (episode.mode == Mode.POST_VISIT) {
                 heading("Skipped doses")
-                block(events(Status.SKIPPED), 3)
-                heading("Food exceptions")
-                block(events(Status.LOGGED_EXCEPTION), 3)
+                block(skipped, 3)
             }
             heading("Summary · ${narrative.source}")
             block(narrative.text, 5)

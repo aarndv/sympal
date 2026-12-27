@@ -21,8 +21,8 @@ data class Narrative(val text: String, val source: String)
 
 class GroqClient(private val key: String = BuildConfig.GROQ_API_KEY) {
     private val questions = listOf("How did your symptoms change today?",
-        "Which doses did you take or skip?", "Did you notice any food exceptions?",
-        "Did you complete your planned activity?")
+        "Which doses did you take or skip?", "Did you notice anything unusual today?",
+        "What would you like to tell your clinician?")
 
     private fun request(system: String, input: String): JSONObject {
         fun message(role: String, text: String) = JSONObject().put("role", role).put("content", text)

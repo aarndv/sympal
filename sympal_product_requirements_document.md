@@ -12,13 +12,13 @@
 
 ### 1.1 Purpose
 
-**SymPal** is an offline-first native Android companion app that helps patients record symptoms, medication adherence, optional light exercise, and doctor-ordered food restrictions between clinic visits. It compiles those honest records into a scannable, one-page A4 clinician brief (`Patient-Reported Regimen and Logs`) for the next appointment.
+**SymPal** is an offline-first native Android companion app that helps patients record symptoms and medication adherence between clinic visits. After a consultation, it displays doctor-ordered food and activity guidance as daily reminders. It compiles patient records into a scannable, one-page A4 clinician brief (`Patient-Reported Regimen and Logs`) for the next appointment.
 
 ### 1.2 Core Philosophy
 
 * **Pre-Check-Up Diary:** Captures baseline symptom attributes (onset, frequency, severity 1–5, triggers, remedies tried) before a first consultation. No medication tracker, no unsolicited reminders.
 
-* **Post-Check-Up Diary:** Tracks doctor-ordered medications, optional light activity (simple toggle), ongoing symptoms, and exception-based food restrictions mapped to everyday Filipino dishes (e.g., *bagoong*, *tuyo*, *patis* for sodium; *halo-halo*, 3-in-1 coffee for sugar; *sisig*, *crispy pata* for saturated fat; *dinuguan*, sardines for purines).
+* **Post-Check-Up Diary:** Tracks doctor-ordered medications and ongoing symptoms. Doctor-ordered food restrictions and light activity appear as daily text reminders. Food guidance can mention everyday Filipino dishes (e.g., *bagoong*, *tuyo*, *patis* for sodium; *halo-halo*, 3-in-1 coffee for sugar; *sisig*, *crispy pata* for saturated fat; *dinuguan*, sardines for purines).
 
 * **Honest Progress (No Streaks):** Replaces consecutive-day streaks with a bounded **Treatment Map** calendar grid (taken, skipped with reason, unlogged) and a **Follow-Up Readiness** bar that rewards honest clinical context—including skipped doses with logged reasons.
 
@@ -44,7 +44,7 @@ Both tracks develop against the exact same Kotlin data classes and SQLite/Room e
 | **`SymptomProfile`** | `id`, `episodeId`, `symptomName`, `onsetDate`, `typicalFrequency`, `knownTriggers` | 
 | **`CareDirective`** | `id`, `episodeId`, `category` (`MEDICATION` | `FOOD_RESTRICTION` | `EXERCISE`), `label`, `scheduleTime`, `polarity` (`PERFORM` | `AVOID`), `foodCatalogKey` (nullable), `provenance` (`PATIENT_REPORTED`) | 
 | **`DailyLog`** | `id`, `episodeId`, `logDate`, `symptomSeverity` (1–5), `symptomDelta` (`BETTER` | `UNCHANGED` | `WORSE`), `anomalyNote` (nullable String) | 
-| **`DirectiveLog`** | `id`, `dailyLogId`, `directiveId`, `status` (`TAKEN` | `SKIPPED` | `LOGGED_EXCEPTION` | `DONE` | `UNLOGGED`), `skipReasonChip` (nullable), `exceptionDishTag` (nullable) | 
+| **`DirectiveLog`** | `id`, `dailyLogId`, `directiveId`, `status` (`TAKEN` | `SKIPPED` | `UNLOGGED`), `skipReasonChip` (nullable) |
 | **`FoodRestrictionCatalog`** | Bundled `res/raw/food_restrictions.json` mapping 5–6 outpatient restriction categories to common Filipino dishes | 
 
 ## 3. Track A: Backend, Data, AI & Logic
@@ -57,7 +57,7 @@ Both tracks develop against the exact same Kotlin data classes and SQLite/Room e
 
 * \[ \] **Step 2:** Bundle `res/raw/food_restrictions.json` and write a loader utility using `org.json` or `kotlinx.serialization`.
 
-* \[ \] **Step 3:** Create a deterministic **Seed Data Manager** that populates a 10-day demo episode for **Marco** up through Day 9 (including realistic missed evening doses with reasons and 1–2 food exceptions).
+* \[ \] **Step 3:** Create a deterministic **Seed Data Manager** that populates a 10-day demo episode for **Marco** up through Day 9, including realistic missed evening doses with reasons and daily food and activity reminders.
 
 * \[ \] **Step 4:** Add a `resetDemoState()` function wired to a plain debug button so Demo Day starts cleanly at Day 9.
 
@@ -97,7 +97,7 @@ Both tracks develop against the exact same Kotlin data classes and SQLite/Room e
 
 * \[ \] **Step 1:** Implement `BriefPdfGenerator` using Android's native `PdfDocument` API formatted to A4 portrait dimensions (`595 x 842` points).
 
-* \[ \] **Step 2:** Render deterministic sections: Episode Header, **"Patient-Reported Regimen and Logs"** stamp, Adherence Totals, Bounded Grid Snapshot, Symptom Trajectory values, Food Exceptions, and Groq-drafted Narrative Summary.
+* \[ \] **Step 2:** Render deterministic sections: Episode Header, **"Patient-Reported Regimen and Logs"** stamp, Adherence Totals, Bounded Grid Snapshot, Symptom Trajectory values, and Groq-drafted Narrative Summary.
 
 * \[ \] **Step 3:** Configure `FileProvider` in `AndroidManifest.xml` and expose an `Intent.ACTION_SEND` / `PrintManager` launcher.
 
