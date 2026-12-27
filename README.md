@@ -2,7 +2,7 @@
 
 **SymPal** is an offline-first Android companion app that helps patients record symptoms and doctor-ordered care between clinic visits, then compiles their history into a scannable, one-page A4 clinician brief (`Patient-Reported Regimen and Logs`) for the next appointment.
 
-[![Download v1.0.0 APK](https://img.shields.io/badge/Download-v1.0.0%20APK-095D7E?style=for-the-badge)](https://github.com/aarndv/sympal/releases/latest)
+[![Download v1.0.0-beta.1 APK](https://img.shields.io/badge/Download-v1.0.0--beta.1%20APK-095D7E?style=for-the-badge)](https://github.com/aarndv/sympal/releases/tag/v1.0.0-beta.1)
 [![License: MIT](https://img.shields.io/badge/License-MIT-14967F?style=for-the-badge)](LICENSE)
 
 ---
@@ -49,7 +49,7 @@
 
 ## Download & Install
 
-1. Download the latest **`SymPal-v1.0.0.apk`** from [GitHub Releases](https://github.com/aarndv/sympal/releases/latest).
+1. Download the latest **`SymPal-v1.0.0-beta.1.apk`** from [GitHub Releases](https://github.com/aarndv/sympal/releases/tag/v1.0.0-beta.1).
 2. Open the APK on your Android device (Android 7.0 / API 24 or newer) and allow installation from your browser/files app if prompted.
 
 ## Build from Source
