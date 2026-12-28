@@ -5,18 +5,27 @@
 > **Disclaimer:** Sympal is a personal health-journaling companion—it does not diagnose, prescribe, or replace or override your doctor’s medical advice.
 
 [![Download v1.0.0-beta.2 APK](https://img.shields.io/badge/Download-v1.0.0--beta.2%20APK-095D7E?style=for-the-badge)](https://github.com/aarndv/sympal/releases/tag/v1.0.0-beta.2)
-[![License: MIT](https://img.shields.io/badge/License-MIT-14967F?style=for-the-badge)](LICENSE)
+[![All Releases](https://img.shields.io/badge/Releases-v1.0.0--beta.2-14967F?style=for-the-badge)](https://github.com/aarndv/sympal/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-074D59?style=for-the-badge)](LICENSE)
 
 ---
+
+## Preview
+
+<p align="center">
+  <img src="docs/demo.gif" alt="Sympal walkthrough preview" width="280" />
+</p>
 
 ## Screenshots
 
 <p align="center">
-  <img src="docs/screenshots/today.png" alt="SymPal Today screen" width="260" />
-  &nbsp;&nbsp;
-  <img src="docs/screenshots/checkin.png" alt="SymPal Daily Check-In sheet" width="260" />
-  &nbsp;&nbsp;
-  <img src="docs/screenshots/brief.png" alt="SymPal Visit Brief screen" width="260" />
+  <img src="docs/screenshots/today.png" alt="Sympal Today screen" width="210" />
+  &nbsp;
+  <img src="docs/screenshots/checkin.png" alt="Sympal Daily Check-In sheet" width="210" />
+  &nbsp;
+  <img src="docs/screenshots/food_limits.png" alt="Sympal Food Limits examples" width="210" />
+  &nbsp;
+  <img src="docs/screenshots/brief.png" alt="Sympal Visit Brief screen" width="210" />
 </p>
 
 ---
@@ -40,7 +49,7 @@
 - Open the **Brief** tab to view your 10-day symptom severity trend and generate a native one-page A4 PDF (`Patient-Reported Regimen and Logs`) with an in-app preview before sharing or printing.
 
 <p align="center">
-  <img src="sample_clinician_brief.jpg" alt="Sample one-page A4 clinician brief PDF" width="460" />
+  <img src="docs/sample_clinician_brief.jpg" alt="Sample one-page A4 clinician brief PDF" width="460" />
 </p>
 
 ### 5. Optional AI Assistance (With Offline Fallbacks)
@@ -49,10 +58,12 @@
 
 ---
 
-## Download & Install
+## Releases & Install
 
-1. Download the latest **`Sympal-v1.0.0-beta.2.apk`** from [GitHub Releases](https://github.com/aarndv/sympal/releases/tag/v1.0.0-beta.2).
-2. Open the APK on your Android device (Android 7.0 / API 24 or newer) and allow installation from your browser/files app if prompted.
+Browse all versions on the [GitHub Releases](https://github.com/aarndv/sympal/releases) page:
+
+1. Download the latest **`Sympal-v1.0.0-beta.2.apk`** from [v1.0.0-beta.2](https://github.com/aarndv/sympal/releases/tag/v1.0.0-beta.2).
+2. Open the APK on your Android device (Android 7.0 / API 24 or newer) and allow installation from your browser or files app if prompted.
 
 ## Build from Source
 

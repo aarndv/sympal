@@ -24,4 +24,7 @@ key.properties
 .DS_Store
 Thumbs.db
 *.hprof
-local.properties
+
+# Local video production files and presenter notes
+/ad/
+docs/live_demo_script.md
