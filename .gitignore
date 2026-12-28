@@ -1,5 +1,6 @@
 # Local instructions and secrets
 AGENTS.md
+sympal_product_requirements_document.md
 local.properties
 key.properties
 .env
