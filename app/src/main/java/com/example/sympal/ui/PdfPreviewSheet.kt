@@ -74,14 +74,16 @@ fun PdfPreviewSheet(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(Modifier.weight(1f)) {
                     Text("Visit brief preview", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                     Text("1-page A4 · Patient-Reported Regimen and Logs", style = MaterialTheme.typography.bodySmall, color = SymPalMuted)
                 }
-                TextButton(onClick = onDismiss) { Text("Close") }
+                TextButton(onClick = onDismiss) {
+                    Text("Close", maxLines = 1, softWrap = false)
+                }
             }
 
             Surface(
