@@ -161,7 +161,7 @@ class DiaryUiTest {
         }
         compose.onNodeWithText("Medicines (3)").assertIsDisplayed()
         compose.onNodeWithText("Light walk").assertIsDisplayed()
-        compose.onNodeWithText("All 5 items").performClick()
+        compose.onNodeWithText("See all").performClick()
         compose.onNodeWithText("Lunch tablet").assertIsDisplayed()
         compose.onNodeWithText("View plan").assertIsDisplayed()
     }
@@ -179,7 +179,7 @@ class DiaryUiTest {
         }
         for (bounds in listOf(411 to 692, 390 to 612, 360 to 522)) {
             compose.runOnIdle { size.value = bounds }
-            compose.onNodeWithText("All 8 items").assertIsDisplayed()
+            compose.onNodeWithText("See all").assertIsDisplayed()
             compose.onNodeWithText("Food limits (3)").assertIsDisplayed()
             compose.onNodeWithText("Activities (3)").assertIsDisplayed()
             compose.onNodeWithText("View brief").assertIsDisplayed()

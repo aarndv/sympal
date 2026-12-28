@@ -48,10 +48,10 @@ internal fun TodayTab(
         val compactReadiness = maxHeight < 640.dp
         val roomy = maxHeight >= 680.dp
         val gap = when {
-            roomy -> 18.dp
+            roomy -> 15.dp
             maxHeight < 550.dp -> 6.dp
             compact -> 9.dp
-            else -> 13.dp
+            else -> 12.dp
         }
         Column(
             Modifier.fillMaxSize().testTag("todayDashboard").verticalScroll(rememberScrollState())
@@ -59,7 +59,7 @@ internal fun TodayTab(
                 .padding(top = if (compact) 2.dp else 8.dp, bottom = gap),
             verticalArrangement = Arrangement.spacedBy(gap)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp)) {
                 Text(
                     when (episode.phase) {
                         Phase.ACTIVE -> diaryDate(date, "EEEE, MMM d")
@@ -157,7 +157,7 @@ private fun DailyCare(
         border = BorderStroke(1.dp, SymPalBorder)
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = if (compact) 0.dp else 4.dp, bottom = if (compact) 6.dp else 12.dp)) {
-            SectionTitle(title, if (overflow) "All ${care.size} items" else "View plan") {
+            SectionTitle(title, if (overflow) "See all" else "View plan") {
                 if (overflow) showAll = true else onPlan()
             }
             rows.forEachIndexed { index, items ->
